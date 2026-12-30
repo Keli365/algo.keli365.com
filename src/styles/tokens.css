@@ -1,0 +1,251 @@
+/* ==========================================================================
+   Algo Lab · Design Tokens
+   暖纸浅色（默认） + 深曜暗黑；所有舞台色板按主题成对定义，切换时只换变量。
+   ========================================================================== */
+
+:root {
+  --font-sans: 'Avenir Next', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Noto Sans SC', sans-serif;
+  --font-serif: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, 'Songti SC',
+    'STSong', 'SimSun', serif;
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', 'Cascadia Code', Consolas, 'Liberation Mono',
+    monospace;
+
+  --radius-xl: 22px;
+  --radius-lg: 18px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+  --radius-pill: 999px;
+
+  --topbar-h: 68px;
+  --catalog-w: 308px;
+  --content-max: 1120px;
+
+  --ease-out: cubic-bezier(0.22, 0.8, 0.26, 1);
+  --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.12);
+}
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* 基础色 */
+  --bg: #f7f4ee;
+  --surface: #fffdf9;
+  --surface-alt: #f0ebe1;
+  --border: #e3dccf;
+  --border-strong: #d2c8b8;
+  --ink: #1c1917;
+  --ink-muted: #6b645c;
+  --accent: #e2705a;
+  --accent-strong: #cf5a43;
+  --ok: #3d8b6e;
+  --warn: #d4922a;
+  --info: #4a7fb5;
+
+  --accent-soft: rgba(226, 112, 90, 0.12);
+  --accent-softer: rgba(226, 112, 90, 0.07);
+  --ok-soft: rgba(61, 139, 110, 0.12);
+  --warn-soft: rgba(212, 146, 42, 0.14);
+  --info-soft: rgba(74, 127, 181, 0.12);
+  --on-accent: #2a120d;
+  /* 在浅色底上更易读的语义文字色（用于徽章 / 标签） */
+  --accent-text: #b94a34;
+  --info-text: #35618f;
+  --ok-text: #2c6a52;
+  --warn-text: #8a5a0e;
+
+  /* 表面与阴影 */
+  --topbar-bg: rgba(247, 244, 238, 0.82);
+  --surface-glass: rgba(255, 253, 249, 0.86);
+  --badge-bg: rgba(255, 253, 249, 0.92);
+  --caption-bg: rgba(255, 253, 249, 0.94);
+  --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.04), 0 6px 18px rgba(28, 25, 23, 0.045);
+  --shadow-md: 0 14px 38px rgba(28, 25, 23, 0.09);
+  --shadow-lg: 0 28px 70px rgba(28, 25, 23, 0.18);
+  --bg-glow-1: rgba(226, 112, 90, 0.13);
+  --bg-glow-2: rgba(212, 146, 42, 0.1);
+
+  /* 代码与语法着色 */
+  --code-bg: #f8f4ec;
+  --code-line-active: rgba(226, 112, 90, 0.12);
+  --tok-keyword: #bf4b35;
+  --tok-type: #2f6d97;
+  --tok-fn: #7a4b9a;
+  --tok-string: #3d8b6e;
+  --tok-number: #a86b16;
+  --tok-comment: #8b8275;
+  --tok-operator: #6b645c;
+  --tok-constant: #b0731a;
+  --tok-self: #b3472f;
+
+  /* 舞台背景与辅助 */
+  --stage-bg-a: #fffdf9;
+  --stage-bg-b: #f2ece1;
+  --stage-dot: rgba(28, 25, 23, 0.09);
+  --stage-glow: rgba(226, 112, 90, 0.13);
+  --stage-border: #e6dfd2;
+  --stage-ring: rgba(74, 127, 181, 0.45);
+  --ghost-fill: rgba(226, 112, 90, 0.1);
+  --track-bg: #e6dfd2;
+  --track-done: rgba(226, 112, 90, 0.5);
+  --face-stroke: rgba(28, 25, 23, 0.1);
+  --shadow-fill: rgba(28, 25, 23, 0.13);
+  --scroll-thumb: rgba(28, 25, 23, 0.18);
+
+  /* 等距色板 · 浅色 */
+  --tone-base-top: #f4eee4;
+  --tone-base-left: #e2d9ca;
+  --tone-base-right: #cfc4b2;
+  --tone-base-label: #6b645c;
+
+  --tone-accent-top: #f1937e;
+  --tone-accent-left: #db6c55;
+  --tone-accent-right: #bb523e;
+  --tone-accent-label: #2b130e;
+
+  --tone-info-top: #84acd1;
+  --tone-info-left: #4a7fb5;
+  --tone-info-right: #37618d;
+  --tone-info-label: #0f1d2c;
+
+  --tone-ok-top: #70b598;
+  --tone-ok-left: #3d8b6e;
+  --tone-ok-right: #2d6b53;
+  --tone-ok-label: #0d2118;
+
+  --tone-warn-top: #e9b967;
+  --tone-warn-left: #d4922a;
+  --tone-warn-right: #a9711d;
+  --tone-warn-label: #2a1c05;
+
+  --tone-muted-top: #c9bfae;
+  --tone-muted-left: #aa9e8c;
+  --tone-muted-right: #887d6c;
+  --tone-muted-label: #211c16;
+
+  --tone-ink-top: #5b544c;
+  --tone-ink-left: #3d3731;
+  --tone-ink-right: #2a2521;
+  --tone-ink-label: #fbf8f2;
+
+  /* Logo 三层色 */
+  --logo-coral-top: #f1937e;
+  --logo-coral-left: #db6c55;
+  --logo-coral-right: #bb523e;
+  --logo-amber-top: #e9b967;
+  --logo-amber-left: #d4922a;
+  --logo-amber-right: #a9711d;
+  --logo-blue-top: #84acd1;
+  --logo-blue-left: #4a7fb5;
+  --logo-blue-right: #37618d;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0b0c0e;
+  --surface: #14161a;
+  --surface-alt: #1b1e24;
+  --border: #272b33;
+  --border-strong: #363c47;
+  --ink: #f1efe9;
+  --ink-muted: #9a968e;
+  --accent: #eb7f6a;
+  --accent-strong: #f2937f;
+  --ok: #4ea885;
+  --warn: #e5a93c;
+  --info: #689ed4;
+
+  --accent-soft: rgba(235, 127, 106, 0.14);
+  --accent-softer: rgba(235, 127, 106, 0.08);
+  --ok-soft: rgba(78, 168, 133, 0.14);
+  --warn-soft: rgba(229, 169, 60, 0.14);
+  --info-soft: rgba(104, 158, 212, 0.14);
+  --on-accent: #1e0c08;
+  --accent-text: #f29986;
+  --info-text: #86b9e6;
+  --ok-text: #72c3a2;
+  --warn-text: #efbd62;
+
+  --topbar-bg: rgba(11, 12, 14, 0.78);
+  --surface-glass: rgba(20, 22, 26, 0.86);
+  --badge-bg: rgba(20, 22, 26, 0.9);
+  --caption-bg: rgba(20, 22, 26, 0.94);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 22px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 18px 44px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 30px 80px rgba(0, 0, 0, 0.6);
+  --bg-glow-1: rgba(235, 127, 106, 0.1);
+  --bg-glow-2: rgba(104, 158, 212, 0.08);
+
+  --code-bg: #101216;
+  --code-line-active: rgba(235, 127, 106, 0.13);
+  --tok-keyword: #f09480;
+  --tok-type: #7fb4df;
+  --tok-fn: #c79be8;
+  --tok-string: #72c5a1;
+  --tok-number: #ecc06b;
+  --tok-comment: #7f7a72;
+  --tok-operator: #b9b3a8;
+  --tok-constant: #ecc06b;
+  --tok-self: #f09480;
+
+  --stage-bg-a: #15171c;
+  --stage-bg-b: #0f1114;
+  --stage-dot: rgba(241, 239, 233, 0.07);
+  --stage-glow: rgba(235, 127, 106, 0.1);
+  --stage-border: #2a2f38;
+  --stage-ring: rgba(104, 158, 212, 0.42);
+  --ghost-fill: rgba(235, 127, 106, 0.08);
+  --track-bg: #2a2f38;
+  --track-done: rgba(235, 127, 106, 0.55);
+  --face-stroke: rgba(255, 255, 255, 0.08);
+  --shadow-fill: rgba(0, 0, 0, 0.34);
+  --scroll-thumb: rgba(241, 239, 233, 0.16);
+
+  /* 等距色板 · 深色 */
+  --tone-base-top: #1e222a;
+  --tone-base-left: #16191e;
+  --tone-base-right: #101216;
+  --tone-base-label: #9a968e;
+
+  --tone-accent-top: #f0927e;
+  --tone-accent-left: #d96d58;
+  --tone-accent-right: #b4533f;
+  --tone-accent-label: #250f0b;
+
+  --tone-info-top: #7fb2de;
+  --tone-info-left: #5488bf;
+  --tone-info-right: #3d6a99;
+  --tone-info-label: #0b1928;
+
+  --tone-ok-top: #6fb99b;
+  --tone-ok-left: #46957a;
+  --tone-ok-right: #31725c;
+  --tone-ok-label: #0a1e16;
+
+  --tone-warn-top: #e9bb68;
+  --tone-warn-left: #cf9634;
+  --tone-warn-right: #a47321;
+  --tone-warn-label: #261904;
+
+  --tone-muted-top: #474e5b;
+  --tone-muted-left: #343a45;
+  --tone-muted-right: #262b33;
+  --tone-muted-label: #e8e4dc;
+
+  --tone-ink-top: #5a616e;
+  --tone-ink-left: #404652;
+  --tone-ink-right: #2d323c;
+  --tone-ink-label: #f6f3ed;
+
+  --logo-coral-top: #f0927e;
+  --logo-coral-left: #d96d58;
+  --logo-coral-right: #b4533f;
+  --logo-amber-top: #e9bb68;
+  --logo-amber-left: #cf9634;
+  --logo-amber-right: #a47321;
+  --logo-blue-top: #7fb2de;
+  --logo-blue-left: #5488bf;
+  --logo-blue-right: #3d6a99;
+}

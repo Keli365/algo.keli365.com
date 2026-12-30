@@ -1,0 +1,31 @@
+{
+  "name": "algo-lab",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Algo Lab — 100% original interactive data structures & algorithms micro-course with a 2.5D isometric stage.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Keli365",
+  "packageManager": "pnpm@10.29.1",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "pnpm run typecheck && pnpm run test && pnpm run build"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.0",
+    "vitest": "^2.1.8"
+  }
+}
