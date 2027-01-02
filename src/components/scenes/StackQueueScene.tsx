@@ -1,15 +1,12 @@
 import { StageDefs } from '../iso/StageDefs';
 import { IsoBlock } from '../iso/IsoBlock';
 import { IsoChip } from '../iso/IsoChip';
+import { IsoPointer } from '../iso/IsoPointer';
 import { ISO_COS, ISO_SIN, isoProject } from '../../engine/iso';
-import { getUI, pickText } from '../../data/ui';
+import { formatTemplate, getUI, pickText } from '../../data/ui';
 import type { IsoTone, Lang } from '../../types/content';
-import type {
-  QueueSceneState,
-  StackQueueSceneState,
-  StackSceneState,
-} from '../../types/scene';
-import { StageBadge, StageCaption, StageTop, type BadgeTone } from './StageChrome';
+import type { QueueSceneState, StackQueueSceneState, StackSceneState } from '../../types/scene';
+import type { StageMeta } from './ComplexityScene';
 
 const VIEWBOX = '0 0 920 540';
 
@@ -30,6 +27,29 @@ function stackDims(variant: NonNullable<StackSceneState['variant']>): { w: numbe
   return { w: 1.15, d: 0.92 };
 }
 
+function stackStatus(state: StackSceneState, t: ReturnType<typeof getUI>): { label: string; variant: string } {
+  const variant = state.variant ?? 'plain';
+  if (variant === 'brackets') {
+    if (state.status === 'ok') return { variant: t.stage.brackets, label: t.stage.valid };
+    if (state.status === 'error') return { variant: t.stage.brackets, label: t.stage.invalid };
+    return { variant: t.stage.brackets, label: t.stage.matching };
+  }
+  if (variant === 'calls') {
+    return { variant: t.stage.callStack, label: `${t.stage.depth} = ${state.items.length} ${t.stage.frames}` };
+  }
+  return { variant: t.stage.lifo, label: `${t.stage.size} = ${state.items.length}` };
+}
+
+export function stackQueueStageMeta(state: StackQueueSceneState, lang: Lang): StageMeta {
+  const t = getUI(lang);
+  if (state.mode === 'stack') {
+    const status = stackStatus(state, t);
+    return { caption: pickText(state.caption, lang), note: `${status.variant} · ${status.label}` };
+  }
+  const status = queueStatus(state, t);
+  return { caption: pickText(state.caption, lang), note: status.label };
+}
+
 function StackStage({ state, lang }: { state: StackSceneState; lang: Lang }) {
   const t = getUI(lang);
   const variant = state.variant ?? 'plain';
@@ -37,20 +57,7 @@ function StackStage({ state, lang }: { state: StackSceneState; lang: Lang }) {
   const halfWidth = ((w + d) / 2) * ISO_COS * STACK_SCALE;
   const showPointer = state.pointer !== false;
   const ghostZ = SLAB_BASE_Z + state.items.length * SLAB_STEP + 0.55;
-
-  const stackPlatform = (
-    <IsoBlock
-      x={-0.28}
-      y={-0.28}
-      z={-0.18}
-      h={0.18}
-      w={w + 0.56}
-      d={d + 0.56}
-      scale={STACK_SCALE}
-      tone="base"
-      shadow={false}
-    />
-  );
+  const variantBadge = stackStatus(state, t).variant;
 
   const slabs = state.items.map((item, index) => {
     const isHighlighted = state.highlightIndex === index;
@@ -59,9 +66,10 @@ function StackStage({ state, lang }: { state: StackSceneState; lang: Lang }) {
     else if (item.state === 'new' || item.state === 'match') tone = 'ok';
     else if (item.state === 'mismatch') tone = 'warn';
     else if (isHighlighted) tone = 'accent';
+    const isActive = item.state === 'active' || item.state === 'new' || item.state === 'match' || item.state === 'mismatch' || isHighlighted;
     return (
       <IsoBlock
-        key={`${index}-${item.label}`}
+        key={index}
         x={0}
         y={0}
         z={SLAB_BASE_Z + index * SLAB_STEP}
@@ -70,7 +78,10 @@ function StackStage({ state, lang }: { state: StackSceneState; lang: Lang }) {
         h={SLAB_H}
         scale={STACK_SCALE}
         tone={tone}
+        glow={isActive}
+        bob={isActive}
         topLabel={item.label}
+        projectTopLabel={item.label.length <= 3}
         topLabelClass={item.label.length > 4 ? 'iso-top-label--sm' : undefined}
       />
     );
@@ -92,6 +103,7 @@ function StackStage({ state, lang }: { state: StackSceneState; lang: Lang }) {
           tone="accent"
           ghost
           topLabel={state.ghost.label}
+          projectTopLabel={state.ghost.label.length <= 3}
           topLabelClass={state.ghost.label.length > 4 ? 'iso-top-label--sm' : undefined}
         />
         <IsoChip
@@ -104,39 +116,33 @@ function StackStage({ state, lang }: { state: StackSceneState; lang: Lang }) {
     );
   }
 
+  // top 浮标：以稳定 key 挂载，随栈顶弹簧升降。
   let topPointerNode = null;
   if (showPointer) {
     if (state.items.length > 0) {
       const topIndex = state.items.length - 1;
-      const topTop = isoProject(
-        w / 2,
-        d / 2,
-        SLAB_BASE_Z + topIndex * SLAB_STEP + SLAB_H,
-        STACK_SCALE,
-      );
-      const chipX = topTop.x + halfWidth + 42;
-      const chipY = topTop.y + 2;
+      const topTop = isoProject(w / 2, d / 2, SLAB_BASE_Z + topIndex * SLAB_STEP + SLAB_H, STACK_SCALE);
       topPointerNode = (
-        <g>
-          <line
-            className="pointer-stem stem-accent"
-            x1={chipX - 20}
-            y1={chipY}
-            x2={topTop.x + halfWidth + 5}
-            y2={topTop.y + 4}
-            markerEnd="url(#arrow-accent)"
-          />
-          <IsoChip x={chipX} y={chipY} label={t.stage.stackTop} tone="accent" />
-        </g>
+        <IsoPointer
+          key="top"
+          x={topTop.x}
+          y={topTop.y}
+          dx={halfWidth + 64}
+          dy={4}
+          label={t.stage.stackTop}
+          tone="accent"
+        />
       );
     } else {
       const baseTop = isoProject(w / 2, d / 2, SLAB_BASE_Z, STACK_SCALE);
       topPointerNode = (
         <IsoChip
+          key="top-empty"
           x={baseTop.x + halfWidth + 96}
           y={baseTop.y - 8}
           label={t.stage.stackEmpty}
           tone="muted"
+          animated={false}
         />
       );
     }
@@ -151,6 +157,8 @@ function StackStage({ state, lang }: { state: StackSceneState; lang: Lang }) {
     const tokenH = 0.36;
     const tokenBaseZ = 0.06;
     const topY = 2.65;
+    const cursor = state.cursor ?? null;
+    const cursorTop = cursor !== null ? isoProject(tokenX + tokenW / 2, topY - cursor * tokenSpacing + tokenW / 2, 0.16 + tokenH, STACK_SCALE) : null;
     tokensNode = (
       <g>
         <IsoBlock
@@ -163,108 +171,63 @@ function StackStage({ state, lang }: { state: StackSceneState; lang: Lang }) {
           scale={STACK_SCALE}
           tone="base"
           shadow={false}
+          animated={false}
         />
         {state.tokens.map((token, index) => {
           const active = token.state === 'active';
           const tone: IsoTone =
-            token.state === 'active'
-              ? 'accent'
-              : token.state === 'ok'
-                ? 'ok'
-                : token.state === 'error'
-                  ? 'warn'
-                  : 'muted';
-          const z = active ? 0.16 : tokenBaseZ;
+            token.state === 'active' ? 'accent' : token.state === 'ok' ? 'ok' : token.state === 'error' ? 'warn' : 'muted';
           return (
             <IsoBlock
-              key={`${index}-${token.text}`}
+              key={index}
               x={tokenX}
               y={topY - index * tokenSpacing}
-              z={z}
+              z={active ? 0.16 : tokenBaseZ}
               w={tokenW}
               d={tokenW}
               h={tokenH}
               scale={STACK_SCALE}
               tone={tone}
-              opacity={token.state === 'pending' ? 0.68 : 1}
+              opacity={token.state === 'pending' ? 0.6 : 1}
+              glow={active}
+              bob={active}
               topLabel={token.text}
+              projectTopLabel
             />
           );
         })}
-        {state.cursor !== null && state.cursor !== undefined && state.tokens[state.cursor] ? (
-          (() => {
-            const index = state.cursor;
-            const top = isoProject(
-              tokenX + tokenW / 2,
-              topY - index * tokenSpacing + tokenW / 2,
-              0.16 + tokenH,
-              STACK_SCALE,
-            );
-            return (
-              <g>
-                <line
-                  className="pointer-stem stem-accent"
-                  x1={top.x}
-                  y1={top.y - 24}
-                  x2={top.x}
-                  y2={top.y - 6}
-                />
-                <IsoChip x={top.x} y={top.y - 34} label="i" tone="accent" />
-              </g>
-            );
-          })()
-        ) : null}
+        {cursorTop ? <IsoPointer key="cursor" x={cursorTop.x} y={cursorTop.y} label="i" tone="accent" dx={-70} dy={-30} /> : null}
       </g>
     );
   }
 
-  let variantBadge = t.stage.lifo;
-  let variantTone: BadgeTone = 'info';
-  let statusBadge: string = `${t.stage.size} = ${state.items.length}`;
-  let statusTone: BadgeTone = 'muted';
-  if (variant === 'brackets') {
-    variantBadge = t.stage.brackets;
-    variantTone = 'info';
-    if (state.status === 'ok') {
-      statusBadge = t.stage.valid;
-      statusTone = 'ok';
-    } else if (state.status === 'error') {
-      statusBadge = t.stage.invalid;
-      statusTone = 'warn';
-    } else {
-      statusBadge = t.stage.matching;
-      statusTone = 'info';
-    }
-  } else if (variant === 'calls') {
-    variantBadge = t.stage.callStack;
-    variantTone = 'accent';
-    statusBadge = `${t.stage.depth} = ${state.items.length} ${t.stage.frames}`;
-    statusTone = 'muted';
-  }
-
   return (
-    <>
-      <svg
-        viewBox={VIEWBOX}
-        className="iso-svg"
-        role="img"
-        aria-label={`${t.stage.aria}: ${variantBadge}, ${state.items.length} items`}
-      >
-        <StageDefs />
-        <g transform={`translate(${STACK_TX} ${STACK_TY})`}>
-          {tokensNode}
-          {stackPlatform}
-          {slabs}
-          {ghostNode}
-          {topPointerNode}
-        </g>
-      </svg>
-      <StageTop
-        left={<StageBadge tone={variantTone}>{variantBadge}</StageBadge>}
-        right={<StageBadge tone={statusTone}>{statusBadge}</StageBadge>}
-      />
-      <StageCaption text={pickText(state.caption, lang)} />
-    </>
+    <svg
+      viewBox={VIEWBOX}
+      className="iso-svg"
+      role="img"
+      aria-label={`${t.stage.aria}: ${variantBadge}, ${state.items.length} items`}
+    >
+      <StageDefs />
+      <g transform={`translate(${STACK_TX} ${STACK_TY})`}>
+        {tokensNode}
+        <IsoBlock
+          x={-0.28}
+          y={-0.28}
+          z={-0.18}
+          h={0.18}
+          w={w + 0.56}
+          d={d + 0.56}
+          scale={STACK_SCALE}
+          tone="base"
+          shadow={false}
+          animated={false}
+        />
+        {slabs}
+        {ghostNode}
+        {topPointerNode}
+      </g>
+    </svg>
   );
 }
 
@@ -272,7 +235,7 @@ function StackStage({ state, lang }: { state: StackSceneState; lang: Lang }) {
 /*  Queue：线性队列与循环队列                                           */
 /* ------------------------------------------------------------------ */
 
-function queueStatus(state: QueueSceneState, t: ReturnType<typeof getUI>): { label: string; tone: BadgeTone } {
+function queueStatus(state: QueueSceneState, t: ReturnType<typeof getUI>): { label: string; tone: IsoTone } {
   switch (state.highlight) {
     case 'overflow':
       return { label: t.stage.falseOverflow, tone: 'warn' };
@@ -291,11 +254,7 @@ function queueStatus(state: QueueSceneState, t: ReturnType<typeof getUI>): { lab
 
 function slotTone(value: string | null, active: boolean): { tone: IsoTone; ghost: boolean; opacity: number } {
   if (value === null) {
-    return {
-      tone: active ? 'warn' : 'muted',
-      ghost: true,
-      opacity: active ? 0.95 : 0.8,
-    };
+    return { tone: active ? 'warn' : 'muted', ghost: true, opacity: active ? 0.95 : 0.75 };
   }
   return { tone: active ? 'accent' : 'ink', ghost: false, opacity: 1 };
 }
@@ -311,103 +270,93 @@ function LinearQueueStage({ state, lang }: { state: QueueSceneState; lang: Lang 
   const platformW = (cap - 1) * spacing + blockW + 0.6;
   const virtualIndex = cap;
   const showVirtual = state.incoming !== null && state.incoming !== undefined;
-  const status = queueStatus(state, t);
 
-  const pointerDefs: Array<{ label: string; index: number; tone: 'info' | 'accent' }> = [
+  const pointerDefs: Array<{ label: string; index: number; tone: IsoTone }> = [
     { label: t.stage.head, index: state.head, tone: 'info' },
     { label: t.stage.tail, index: state.tail, tone: 'accent' },
   ];
   const slotsUsed = new Map<number, number>();
 
   return (
-    <>
-      <svg
-        viewBox={VIEWBOX}
-        className="iso-svg"
-        role="img"
-        aria-label={`${t.stage.aria}: ${t.stage.linearQueue}, head ${state.head}, tail ${state.tail}`}
-      >
-        <StageDefs />
-        <g transform="translate(302 157)">
-          <IsoBlock
-            x={-0.3}
-            y={-0.3}
-            z={-0.16}
-            h={0.16}
-            w={platformW}
-            d={1.6}
-            scale={scale}
-            tone="base"
-            shadow={false}
-          />
-          {state.slots.map((value, index) => {
-            const isActive = state.activeSlot === index;
-            const visual = slotTone(value, isActive);
-            return (
-              <IsoBlock
-                key={index}
-                x={index * spacing}
-                y={0}
-                z={isActive ? 0.18 : baseZ}
-                w={blockW}
-                d={blockW}
-                h={blockH}
-                scale={scale}
-                tone={visual.tone}
-                opacity={visual.opacity}
-                ghost={visual.ghost}
-                topLabel={value ?? '·'}
-              />
-            );
-          })}
-          {showVirtual ? (
+    <svg
+      viewBox={VIEWBOX}
+      className="iso-svg"
+      role="img"
+      aria-label={`${t.stage.aria}: ${t.stage.linearQueue}, head ${state.head}, tail ${state.tail}`}
+    >
+      <StageDefs />
+      <g transform="translate(302 150)">
+        <IsoBlock
+          x={-0.3}
+          y={-0.3}
+          z={-0.16}
+          h={0.16}
+          w={platformW}
+          d={1.6}
+          scale={scale}
+          tone="base"
+          shadow={false}
+          animated={false}
+        />
+        {state.slots.map((value, index) => {
+          const isActive = state.activeSlot === index;
+          const visual = slotTone(value, isActive);
+          return (
             <IsoBlock
-              x={virtualIndex * spacing}
+              key={index}
+              x={index * spacing}
               y={0}
-              z={baseZ}
+              z={isActive ? 0.18 : baseZ}
               w={blockW}
               d={blockW}
               h={blockH}
               scale={scale}
-              tone="warn"
-              ghost
-              opacity={0.95}
-              topLabel={state.incoming ?? '·'}
-              className="iso-enter"
+              tone={visual.tone}
+              opacity={visual.opacity}
+              ghost={visual.ghost}
+              glow={isActive}
+              bob={isActive}
+              topLabel={value ?? '·'}
+              projectTopLabel
             />
-          ) : null}
+          );
+        })}
+        {showVirtual ? (
+          <IsoBlock
+            key="virtual"
+            x={virtualIndex * spacing}
+            y={0}
+            z={baseZ}
+            w={blockW}
+            d={blockW}
+            h={blockH}
+            scale={scale}
+            tone="warn"
+            ghost
+            opacity={0.95}
+            topLabel={state.incoming ?? '·'}
+            projectTopLabel
+          />
+        ) : null}
 
-          {pointerDefs.map((pointer) => {
-            const slot = slotsUsed.get(pointer.index) ?? 0;
-            slotsUsed.set(pointer.index, slot + 1);
-            const base = isoProject(pointer.index * spacing + blockW / 2, blockW / 2, baseZ, scale);
-            const chipY = base.y + 46 + slot * 24;
-            return (
-              <g key={pointer.label}>
-                <line
-                  className={`pointer-stem stem-${pointer.tone}`}
-                  x1={base.x}
-                  y1={base.y + 28}
-                  x2={base.x}
-                  y2={chipY - 11}
-                />
-                <IsoChip x={base.x} y={chipY} label={pointer.label} tone={pointer.tone} />
-              </g>
-            );
-          })}
-        </g>
-      </svg>
-      <StageTop
-        left={
-          <>
-            <StageBadge tone="info">{`${t.stage.linearQueue} · ${t.stage.capShort.replace('{n}', String(cap))}`}</StageBadge>
-            <StageBadge tone={status.tone}>{status.label}</StageBadge>
-          </>
-        }
-        right={<StageBadge tone="ink">{`head ${state.head} · tail ${state.tail}`}</StageBadge>}
-      />
-      <StageCaption text={pickText(state.caption, lang)} />
-    </>
+        {pointerDefs.map((pointer) => {
+          const slot = slotsUsed.get(pointer.index) ?? 0;
+          slotsUsed.set(pointer.index, slot + 1);
+          const base = isoProject(pointer.index * spacing + blockW / 2, blockW / 2, baseZ, scale);
+          return (
+            <IsoPointer
+              key={pointer.label}
+              x={base.x}
+              y={base.y + 12}
+              label={pointer.label}
+              tone={pointer.tone}
+              side="below"
+              stack={slot}
+            />
+          );
+        })}
+      </g>
+    </svg>
   );
 }
 
@@ -424,7 +373,6 @@ function CircularQueueStage({ state, lang }: { state: QueueSceneState; lang: Lan
   const ringCenter = isoProject(cx, cy, 0, scale);
   const trackRx = radius * ISO_COS * scale;
   const trackRy = radius * ISO_SIN * scale;
-  const status = queueStatus(state, t);
 
   const slots = Array.from({ length: cap }, (_, index) => {
     const theta = -Math.PI / 2 + (index * 2 * Math.PI) / cap;
@@ -434,110 +382,87 @@ function CircularQueueStage({ state, lang }: { state: QueueSceneState; lang: Lan
   });
   const drawOrder = [...slots].sort((a, b) => a.px + a.py - (b.px + b.py));
 
-  const pointerDefs: Array<{ label: string; index: number; tone: 'info' | 'accent' }> = [
+  const pointerDefs: Array<{ label: string; index: number; tone: IsoTone }> = [
     { label: t.stage.head, index: state.head, tone: 'info' },
     { label: t.stage.tail, index: state.tail, tone: 'accent' },
   ];
   const slotsUsed = new Map<number, number>();
 
   return (
-    <>
-      <svg
-        viewBox={VIEWBOX}
-        className="iso-svg"
-        role="img"
-        aria-label={`${t.stage.aria}: ${t.stage.circularQueue}, head ${state.head}, tail ${state.tail}`}
-      >
-        <StageDefs />
-        <g transform="translate(460 160)">
-          <IsoBlock
-            x={cx - 3.15}
-            y={cy - 3.15}
-            z={-0.16}
-            h={0.16}
-            w={6.3}
-            d={6.3}
-            scale={scale}
-            tone="base"
-            shadow={false}
-          />
-          <ellipse
-            cx={ringCenter.x}
-            cy={ringCenter.y}
-            rx={trackRx}
-            ry={trackRy}
-            className="queue-ring-track"
-          />
-          {drawOrder.map(({ index, px, py }) => {
-            const value = state.slots[index] ?? null;
-            const isActive = state.activeSlot === index;
-            const visual = slotTone(value, isActive);
-            return (
-              <IsoBlock
-                key={index}
-                x={px - blockW / 2}
-                y={py - blockW / 2}
-                z={isActive ? 0.18 : baseZ}
-                w={blockW}
-                d={blockW}
-                h={blockH}
-                scale={scale}
-                tone={visual.tone}
-                opacity={visual.opacity}
-                ghost={visual.ghost}
-                topLabel={value ?? '·'}
-              />
-            );
-          })}
+    <svg
+      viewBox={VIEWBOX}
+      className="iso-svg"
+      role="img"
+      aria-label={`${t.stage.aria}: ${t.stage.circularQueue}, head ${state.head}, tail ${state.tail}`}
+    >
+      <StageDefs />
+      <g transform="translate(460 160)">
+        <IsoBlock
+          x={cx - 3.15}
+          y={cy - 3.15}
+          z={-0.16}
+          h={0.16}
+          w={6.3}
+          d={6.3}
+          scale={scale}
+          tone="base"
+          shadow={false}
+          animated={false}
+        />
+        <ellipse cx={ringCenter.x} cy={ringCenter.y} rx={trackRx} ry={trackRy} className="queue-ring-track" />
+        {drawOrder.map(({ index, px, py }) => {
+          const value = state.slots[index] ?? null;
+          const isActive = state.activeSlot === index;
+          const visual = slotTone(value, isActive);
+          return (
+            <IsoBlock
+              key={index}
+              x={px - blockW / 2}
+              y={py - blockW / 2}
+              z={isActive ? 0.18 : baseZ}
+              w={blockW}
+              d={blockW}
+              h={blockH}
+              scale={scale}
+              tone={visual.tone}
+              opacity={visual.opacity}
+              ghost={visual.ghost}
+              glow={isActive}
+              bob={isActive}
+              topLabel={value ?? '·'}
+              projectTopLabel
+            />
+          );
+        })}
 
-          {pointerDefs.map((pointer) => {
-            const slot = slotsUsed.get(pointer.index) ?? 0;
-            slotsUsed.set(pointer.index, slot + 1);
-            const theta = -Math.PI / 2 + (pointer.index * 2 * Math.PI) / cap;
-            const px = cx + radius * Math.cos(theta);
-            const py = cy + radius * Math.sin(theta);
-            const base = isoProject(px, py, baseZ, scale);
-            const vx = base.x - ringCenter.x;
-            const vy = base.y - ringCenter.y;
-            const len = Math.hypot(vx, vy) || 1;
-            const ux = vx / len;
-            const uy = vy / len;
-            const dist = len + 44 + slot * 24;
-            const chipX = ringCenter.x + ux * dist;
-            const chipY = ringCenter.y + uy * dist;
-            const top = isoProject(px, py, baseZ + blockH, scale);
-            const startX = top.x + ux * 38;
-            const startY = top.y + uy * 38;
-            return (
-              <g key={pointer.label}>
-                <line
-                  className={`pointer-stem stem-${pointer.tone}`}
-                  x1={startX}
-                  y1={startY}
-                  x2={chipX - ux * 11}
-                  y2={chipY - uy * 11}
-                />
-                <IsoChip x={chipX} y={chipY} label={pointer.label} tone={pointer.tone} />
-              </g>
-            );
-          })}
-        </g>
-      </svg>
-      <StageTop
-        left={
-          <>
-            <StageBadge tone="info">{`${t.stage.circularQueue} · ${t.stage.capShort.replace('{n}', String(cap))}`}</StageBadge>
-            <StageBadge tone={status.tone}>{status.label}</StageBadge>
-          </>
-        }
-        right={
-          <StageBadge tone="accent">
-            {t.stage.queueFormula.replace('{n}', String(cap))}
-          </StageBadge>
-        }
-      />
-      <StageCaption text={pickText(state.caption, lang)} />
-    </>
+        {pointerDefs.map((pointer) => {
+          const slot = slotsUsed.get(pointer.index) ?? 0;
+          slotsUsed.set(pointer.index, slot + 1);
+          const theta = -Math.PI / 2 + (pointer.index * 2 * Math.PI) / cap;
+          const px = cx + radius * Math.cos(theta);
+          const py = cy + radius * Math.sin(theta);
+          const top = isoProject(px, py, baseZ + blockH, scale);
+          const vx = top.x - ringCenter.x;
+          const vy = top.y - ringCenter.y;
+          const len = Math.hypot(vx, vy) || 1;
+          const dist = 44 + slot * 24;
+          return (
+            <IsoPointer
+              key={pointer.label}
+              x={top.x}
+              y={top.y}
+              dx={(vx / len) * dist}
+              dy={(vy / len) * dist}
+              label={pointer.label}
+              tone={pointer.tone}
+            />
+          );
+        })}
+        <text x={ringCenter.x} y={ringCenter.y + 5} textAnchor="middle" className="queue-ring-note">
+          {formatTemplate(t.stage.queueFormula, { n: cap })}
+        </text>
+      </g>
+    </svg>
   );
 }
 

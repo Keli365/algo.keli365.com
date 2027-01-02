@@ -1,251 +1,439 @@
-/* ==========================================================================
-   Algo Lab · Design Tokens
-   暖纸浅色（默认） + 深曜暗黑；所有舞台色板按主题成对定义，切换时只换变量。
-   ========================================================================== */
+/* ====================================================================
+   Algo Lab · 设计令牌（Design Tokens）
+   深海蓝工作台 / 浅色白板
+   ==================================================================== */
 
 :root {
-  --font-sans: 'Avenir Next', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
-    'Noto Sans SC', sans-serif;
-  --font-serif: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, 'Songti SC',
-    'STSong', 'SimSun', serif;
-  --font-mono: 'JetBrains Mono', 'SFMono-Regular', 'Cascadia Code', Consolas, 'Liberation Mono',
-    monospace;
+  /* 字体：系统本地可用字体栈（CSP font-src 'self'，不加载任何外部字体） */
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Noto Sans SC', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'Courier New',
+    'PingFang SC', 'Microsoft YaHei', monospace;
 
-  --radius-xl: 22px;
-  --radius-lg: 18px;
-  --radius-md: 14px;
-  --radius-sm: 10px;
+  /* 版式 */
+  --font-xs: 11px;
+  --font-sm: 12.5px;
+  --font-md: 14.5px;
+  --font-lg: 20px;
+  --leading-tight: 1.3;
+  --leading-body: 1.65;
+
+  /* 圆角：容器 12 / 控件 8 */
+  --radius: 12px;
+  --radius-sm: 8px;
   --radius-pill: 999px;
 
-  --topbar-h: 68px;
-  --catalog-w: 308px;
-  --content-max: 1120px;
+  /* 结构 */
+  --topbar-h: 48px;
+  --pane-pad: 22px;
+  --grid-columns: minmax(340px, 410px) minmax(0, 1fr);
 
-  --ease-out: cubic-bezier(0.22, 0.8, 0.26, 1);
-  --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.12);
+  /* 动效 */
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-fast: 140ms;
+  --dur: 220ms;
 }
 
-:root,
-[data-theme='light'] {
+/* --------------------------------------------------------------------
+   浅色 · 白板
+   -------------------------------------------------------------------- */
+:root[data-theme='light'] {
   color-scheme: light;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-3: #e7eef6;
+  --border: #e2e8f0;
+  --border-strong: #bfcede;
+  --ink: #10233e;
+  --ink-2: #425b77;
+  --ink-3: #58718c;
+  --ink-muted: #667991;
+  --cyan: #0369b2;
+  --gold: #995500;
+  --pink: #c33353;
+  --green: #08704b;
+  --accent: var(--cyan);
+  --accent-hi: #148be1;
+  --accent-deep: #15558f;
+  --info: var(--gold);
+  --ok: var(--green);
+  --warn: var(--pink);
+  --text-accent: var(--cyan);
+  --text-info: var(--gold);
+  --text-ok: var(--green);
+  --text-warn: var(--pink);
 
-  /* 基础色 */
-  --bg: #f7f4ee;
-  --surface: #fffdf9;
-  --surface-alt: #f0ebe1;
-  --border: #e3dccf;
-  --border-strong: #d2c8b8;
-  --ink: #1c1917;
-  --ink-muted: #6b645c;
-  --accent: #e2705a;
-  --accent-strong: #cf5a43;
-  --ok: #3d8b6e;
-  --warn: #d4922a;
-  --info: #4a7fb5;
+  --accent-soft: rgba(63, 112, 168, 0.12);
+  --info-soft: rgba(205, 150, 43, 0.14);
+  --ok-soft: rgba(57, 132, 100, 0.12);
+  --warn-soft: rgba(192, 82, 61, 0.12);
 
-  --accent-soft: rgba(226, 112, 90, 0.12);
-  --accent-softer: rgba(226, 112, 90, 0.07);
-  --ok-soft: rgba(61, 139, 110, 0.12);
-  --warn-soft: rgba(212, 146, 42, 0.14);
-  --info-soft: rgba(74, 127, 181, 0.12);
-  --on-accent: #2a120d;
-  /* 在浅色底上更易读的语义文字色（用于徽章 / 标签） */
-  --accent-text: #b94a34;
-  --info-text: #35618f;
-  --ok-text: #2c6a52;
-  --warn-text: #8a5a0e;
+  --stage-bg: radial-gradient(ellipse 72% 65% at 54% 46%, #ffffff 0%, #f8fafc 62%, #eff5fb 100%);
+  --stage-vignette: radial-gradient(ellipse 92% 92% at 50% 50%, transparent 72%, rgba(45, 36, 24, 0.045) 100%);
+  --glass-bg: rgba(255, 255, 255, 0.82);
+  --glass-border: rgba(31, 27, 22, 0.08);
+  --shadow-soft: 0 12px 36px rgba(45, 36, 24, 0.12);
+  --shadow-control: 0 1px 2px rgba(45, 36, 24, 0.12);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
 
-  /* 表面与阴影 */
-  --topbar-bg: rgba(247, 244, 238, 0.82);
-  --surface-glass: rgba(255, 253, 249, 0.86);
-  --badge-bg: rgba(255, 253, 249, 0.92);
-  --caption-bg: rgba(255, 253, 249, 0.94);
-  --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.04), 0 6px 18px rgba(28, 25, 23, 0.045);
-  --shadow-md: 0 14px 38px rgba(28, 25, 23, 0.09);
-  --shadow-lg: 0 28px 70px rgba(28, 25, 23, 0.18);
-  --bg-glow-1: rgba(226, 112, 90, 0.13);
-  --bg-glow-2: rgba(212, 146, 42, 0.1);
+  /* 代码高亮 */
+  --tok-keyword: #7c3aed;
+  --tok-type: #2f5e94;
+  --tok-fn: #2e6e54;
+  --tok-string: #8a6416;
+  --tok-number: #a8432f;
+  --tok-comment: #9a9184;
+  --tok-operator: #575047;
+  --tok-constant: #a83e6b;
+  --tok-self: #7c3aed;
 
-  /* 代码与语法着色 */
-  --code-bg: #f8f4ec;
-  --code-line-active: rgba(226, 112, 90, 0.12);
-  --tok-keyword: #bf4b35;
-  --tok-type: #2f6d97;
-  --tok-fn: #7a4b9a;
-  --tok-string: #3d8b6e;
-  --tok-number: #a86b16;
-  --tok-comment: #8b8275;
-  --tok-operator: #6b645c;
-  --tok-constant: #b0731a;
-  --tok-self: #b3472f;
+  /* ---------------- 实体陶瓷积木三面色（顶 / 左 / 右 + 顶面刻字） ---------------- */
+  /* 焦点 / 比较：暖蜂蜜金 */
+  --tone-info-top: #fce19a;
+  --tone-info-left: #eab84a;
+  --tone-info-right: #cd962b;
+  --tone-info-label: #422a04;
 
-  /* 舞台背景与辅助 */
-  --stage-bg-a: #fffdf9;
-  --stage-bg-b: #f2ece1;
-  --stage-dot: rgba(28, 25, 23, 0.09);
-  --stage-glow: rgba(226, 112, 90, 0.13);
-  --stage-border: #e6dfd2;
-  --stage-ring: rgba(74, 127, 181, 0.45);
-  --ghost-fill: rgba(226, 112, 90, 0.1);
-  --track-bg: #e6dfd2;
-  --track-done: rgba(226, 112, 90, 0.5);
-  --face-stroke: rgba(28, 25, 23, 0.1);
-  --shadow-fill: rgba(28, 25, 23, 0.13);
-  --scroll-thumb: rgba(28, 25, 23, 0.18);
+  /* 交换 / 当前抓取：温润陶土珊瑚 */
+  --tone-warn-top: #f7a18b;
+  --tone-warn-left: #e2705a;
+  --tone-warn-right: #c0523d;
+  --tone-warn-label: #ffffff;
 
-  /* 等距色板 · 浅色 */
-  --tone-base-top: #f4eee4;
-  --tone-base-left: #e2d9ca;
-  --tone-base-right: #cfc4b2;
-  --tone-base-label: #6b645c;
+  /* 已归位 / 命中：莫兰迪松石绿 */
+  --tone-ok-top: #8cd4b4;
+  --tone-ok-left: #54a884;
+  --tone-ok-right: #398464;
+  --tone-ok-label: #ffffff;
 
-  --tone-accent-top: #f1937e;
-  --tone-accent-left: #db6c55;
-  --tone-accent-right: #bb523e;
-  --tone-accent-label: #2b130e;
+  /* 辅助 / 强调 / 合并槽：静谧天空灰蓝 */
+  --tone-accent-top: #9ac2ec;
+  --tone-accent-left: #5d92cc;
+  --tone-accent-right: #3f70a8;
+  --tone-accent-label: #ffffff;
 
-  --tone-info-top: #84acd1;
-  --tone-info-left: #4a7fb5;
-  --tone-info-right: #37618d;
-  --tone-info-label: #0f1d2c;
+  /* 静置方砖（柔和版）：象牙瓷白 */
+  --tone-muted-top: #f7f3ec;
+  --tone-muted-left: #e7e1d6;
+  --tone-muted-right: #d5cdbe;
+  --tone-muted-label: #575047;
 
-  --tone-ok-top: #70b598;
-  --tone-ok-left: #3d8b6e;
-  --tone-ok-right: #2d6b53;
-  --tone-ok-label: #0d2118;
+  /* 静置方砖（主版）：象牙瓷白 */
+  --tone-ink-top: #ffffff;
+  --tone-ink-left: #efeae0;
+  --tone-ink-right: #ded7c9;
+  --tone-ink-label: #26211b;
 
-  --tone-warn-top: #e9b967;
-  --tone-warn-left: #d4922a;
-  --tone-warn-right: #a9711d;
-  --tone-warn-label: #2a1c05;
+  /* 底座托盘：温润浅砂石 */
+  --tone-base-top: #efeae1;
+  --tone-base-left: #e2dbcf;
+  --tone-base-right: #d3cabb;
+  --tone-base-label: #8a8175;
 
-  --tone-muted-top: #c9bfae;
-  --tone-muted-left: #aa9e8c;
-  --tone-muted-right: #887d6c;
-  --tone-muted-label: #211c16;
+  /* 建筑轴测墨线：清晰干脆的插画边缘线 */
+  --face-stroke: rgba(38, 33, 27, 0.22);
+  --ridge: rgba(255, 255, 255, 0.85);
+  --ridge-front: rgba(255, 255, 255, 0.45);
+  --shade-strength: 1;
+  --shadow-fill: rgba(45, 36, 24, 0.14);
+  --grid-line: rgba(31, 27, 22, 0.06);
+  --ring-track: rgba(31, 27, 22, 0.1);
 
-  --tone-ink-top: #5b544c;
-  --tone-ink-left: #3d3731;
-  --tone-ink-right: #2a2521;
-  --tone-ink-label: #fbf8f2;
+  --chip-bg: rgba(255, 255, 255, 0.94);
+  --chip-text: #1f1b16;
+  --chip-stroke: rgba(31, 27, 22, 0.12);
+  --chip-shadow: rgba(45, 36, 24, 0.14);
 
-  /* Logo 三层色 */
-  --logo-coral-top: #f1937e;
-  --logo-coral-left: #db6c55;
-  --logo-coral-right: #bb523e;
-  --logo-amber-top: #e9b967;
-  --logo-amber-left: #d4922a;
-  --logo-amber-right: #a9711d;
-  --logo-blue-top: #84acd1;
-  --logo-blue-left: #4a7fb5;
-  --logo-blue-right: #37618d;
+  /* ---------------- 2D 排序教学白板（浅色 · 暖白画室） ---------------- */
+  --board-halo: #fbf9f5;
+  --sort-card-bg: #ffffff;
+  --sort-card-border: rgba(31, 27, 22, 0.16);
+  --sort-card-ink: #1f1b16;
+  --sort-shadow: rgba(45, 36, 24, 0.13);
+
+  /* 比较态：浅琥珀柔底 */
+  --sort-compare-bg: #fdf3dc;
+  --sort-compare-border: #d9a43a;
+  --sort-compare-ink: #5a3d08;
+
+  /* 交换态：浅珊瑚柔底 */
+  --sort-swap-bg: #fde8e1;
+  --sort-swap-border: #d4695a;
+  --sort-swap-ink: #7a2a1d;
+
+  /* 基准值：淡紫清晰边框 */
+  --sort-pivot-bg: #f1ecfd;
+  --sort-pivot-border: #7c5cc4;
+  --sort-pivot-ink: #3f2a7a;
+
+  /* 已归位：清新浅松石绿 */
+  --sort-settled-bg: #e2f4ea;
+  --sort-settled-border: #4c9c7c;
+  --sort-settled-ink: #1f5a43;
+
+  /* 局部有序：顶部 3px 蓝色进度条 + 轻柔浅蓝边 */
+  --sort-ordered-bar: #3f70a8;
+  --sort-ordered-border: rgba(63, 112, 168, 0.34);
+
+  /* 插入排序悬浮 key */
+  --sort-key-bg: #eef4fb;
+  --sort-key-border: #3f70a8;
+  --sort-key-ink: #1f3d63;
+  --sort-key-pill-ink: #ffffff;
+
+  /* tmp[] 合并槽 */
+  --sort-tray-bg: #ffffff;
+  --sort-tray-border: rgba(63, 112, 168, 0.38);
+  --sort-tray-active-bg: #e8f1fb;
+  --sort-tray-active-border: #3f70a8;
+  --sort-tray-active-ink: #1f3d63;
+
+  /* 空位 / 已取走幽灵 */
+  --sort-hole-bg: rgba(63, 112, 168, 0.05);
+  --sort-hole-border: rgba(63, 112, 168, 0.45);
+  --sort-hole-ink: #2f5e94;
+  --sort-ghost-bg: rgba(31, 27, 22, 0.02);
+  --sort-ghost-border: rgba(31, 27, 22, 0.2);
+  --sort-ghost-ink: #8a8175;
+
+  /* 比较拱桥 / 挑珠入槽弧线 / mid 标尺 */
+  --sort-bridge: #c98a1e;
+  --sort-bridge-badge-bg: #fffdf7;
+  --sort-bridge-ink: #5a3d08;
+  --sort-pick: #3f70a8;
+  --sort-mid: #2f5e94;
 }
 
-[data-theme='dark'] {
+/* --------------------------------------------------------------------
+   深色 · 深海蓝（默认）
+   -------------------------------------------------------------------- */
+:root,
+:root[data-theme='dark'] {
   color-scheme: dark;
+  --bg: #0a1424;
+  --surface: #0f2035;
+  --surface-2: #13273e;
+  --surface-3: #19314d;
+  --border: #1e3a5f;
+  --border-strong: #315579;
+  --ink: #e8f1ff;
+  --ink-2: #8fa8c8;
+  --ink-3: #7f9fc3;
+  --ink-muted: #718fac;
+  --cyan: #38bdf8;
+  --gold: #ffd54f;
+  --pink: #f472b6;
+  --green: #4ade80;
+  --accent: var(--cyan);
+  --accent-hi: #7dd3fc;
+  --accent-deep: #1592ce;
+  --info: var(--gold);
+  --ok: var(--green);
+  --warn: var(--pink);
+  --text-accent: #7dd3fc;
+  --text-info: var(--gold);
+  --text-ok: var(--green);
+  --text-warn: var(--pink);
 
-  --bg: #0b0c0e;
-  --surface: #14161a;
-  --surface-alt: #1b1e24;
-  --border: #272b33;
-  --border-strong: #363c47;
-  --ink: #f1efe9;
-  --ink-muted: #9a968e;
-  --accent: #eb7f6a;
-  --accent-strong: #f2937f;
-  --ok: #4ea885;
-  --warn: #e5a93c;
-  --info: #689ed4;
+  --accent-soft: rgba(127, 168, 216, 0.14);
+  --info-soft: rgba(226, 188, 106, 0.14);
+  --ok-soft: rgba(111, 191, 158, 0.14);
+  --warn-soft: rgba(224, 138, 118, 0.14);
 
-  --accent-soft: rgba(235, 127, 106, 0.14);
-  --accent-softer: rgba(235, 127, 106, 0.08);
-  --ok-soft: rgba(78, 168, 133, 0.14);
-  --warn-soft: rgba(229, 169, 60, 0.14);
-  --info-soft: rgba(104, 158, 212, 0.14);
-  --on-accent: #1e0c08;
-  --accent-text: #f29986;
-  --info-text: #86b9e6;
-  --ok-text: #72c3a2;
-  --warn-text: #efbd62;
+  --stage-bg: radial-gradient(ellipse 75% 65% at 54% 46%, #13273e 0%, #0f2035 60%, #0a1424 100%);
+  --stage-vignette: radial-gradient(ellipse 92% 92% at 50% 50%, transparent 70%, rgba(0, 0, 0, 0.18) 100%);
+  --glass-bg: rgba(15, 32, 53, 0.86);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --shadow-soft: 0 12px 40px rgba(0, 0, 0, 0.42);
+  --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
 
-  --topbar-bg: rgba(11, 12, 14, 0.78);
-  --surface-glass: rgba(20, 22, 26, 0.86);
-  --badge-bg: rgba(20, 22, 26, 0.9);
-  --caption-bg: rgba(20, 22, 26, 0.94);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 22px rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 18px 44px rgba(0, 0, 0, 0.42);
-  --shadow-lg: 0 30px 80px rgba(0, 0, 0, 0.6);
-  --bg-glow-1: rgba(235, 127, 106, 0.1);
-  --bg-glow-2: rgba(104, 158, 212, 0.08);
+  /* 代码高亮 */
+  --tok-keyword: #c4b5fd;
+  --tok-type: #a3c4ea;
+  --tok-fn: #8fd6b6;
+  --tok-string: #f0d08a;
+  --tok-number: #f0a390;
+  --tok-comment: #6a6862;
+  --tok-operator: #b5b2a9;
+  --tok-constant: #e8b4d0;
+  --tok-self: #c4b5fd;
 
-  --code-bg: #101216;
-  --code-line-active: rgba(235, 127, 106, 0.13);
-  --tok-keyword: #f09480;
-  --tok-type: #7fb4df;
-  --tok-fn: #c79be8;
-  --tok-string: #72c5a1;
-  --tok-number: #ecc06b;
-  --tok-comment: #7f7a72;
-  --tok-operator: #b9b3a8;
-  --tok-constant: #ecc06b;
-  --tok-self: #f09480;
+  /* ---------------- 深色雾面灰砖（克制低刺眼莫兰迪色，无霓虹感） ---------------- */
+  --tone-info-top: #e8c578;
+  --tone-info-left: #c49a45;
+  --tone-info-right: #9c782f;
+  --tone-info-label: #2b1d05;
 
-  --stage-bg-a: #15171c;
-  --stage-bg-b: #0f1114;
-  --stage-dot: rgba(241, 239, 233, 0.07);
-  --stage-glow: rgba(235, 127, 106, 0.1);
-  --stage-border: #2a2f38;
-  --stage-ring: rgba(104, 158, 212, 0.42);
-  --ghost-fill: rgba(235, 127, 106, 0.08);
-  --track-bg: #2a2f38;
-  --track-done: rgba(235, 127, 106, 0.55);
-  --face-stroke: rgba(255, 255, 255, 0.08);
-  --shadow-fill: rgba(0, 0, 0, 0.34);
-  --scroll-thumb: rgba(241, 239, 233, 0.16);
+  --tone-warn-top: #e89a86;
+  --tone-warn-left: #c06e5a;
+  --tone-warn-right: #99503f;
+  --tone-warn-label: #2e100a;
 
-  /* 等距色板 · 深色 */
-  --tone-base-top: #1e222a;
-  --tone-base-left: #16191e;
-  --tone-base-right: #101216;
-  --tone-base-label: #9a968e;
+  --tone-ok-top: #7fc6a6;
+  --tone-ok-left: #4e9a7a;
+  --tone-ok-right: #3a7860;
+  --tone-ok-label: #0e211a;
 
-  --tone-accent-top: #f0927e;
-  --tone-accent-left: #d96d58;
-  --tone-accent-right: #b4533f;
-  --tone-accent-label: #250f0b;
+  --tone-accent-top: #7fa8d8;
+  --tone-accent-left: #4e7cb0;
+  --tone-accent-right: #3a6190;
+  --tone-accent-label: #101821;
 
-  --tone-info-top: #7fb2de;
-  --tone-info-left: #5488bf;
-  --tone-info-right: #3d6a99;
-  --tone-info-label: #0b1928;
+  --tone-muted-top: #2e323b;
+  --tone-muted-left: #272a32;
+  --tone-muted-right: #20232a;
+  --tone-muted-label: #b5b2a9;
 
-  --tone-ok-top: #6fb99b;
-  --tone-ok-left: #46957a;
-  --tone-ok-right: #31725c;
-  --tone-ok-label: #0a1e16;
+  --tone-ink-top: #3a3f4a;
+  --tone-ink-left: #2f333d;
+  --tone-ink-right: #262a32;
+  --tone-ink-label: #eceae4;
 
-  --tone-warn-top: #e9bb68;
-  --tone-warn-left: #cf9634;
-  --tone-warn-right: #a47321;
-  --tone-warn-label: #261904;
+  --tone-base-top: #252830;
+  --tone-base-left: #1e2128;
+  --tone-base-right: #191b21;
+  --tone-base-label: #85827a;
 
-  --tone-muted-top: #474e5b;
-  --tone-muted-left: #343a45;
-  --tone-muted-right: #262b33;
-  --tone-muted-label: #e8e4dc;
+  --face-stroke: rgba(255, 255, 255, 0.1);
+  --ridge: rgba(255, 255, 255, 0.28);
+  --ridge-front: rgba(255, 255, 255, 0.12);
+  --shade-strength: 1;
+  --shadow-fill: rgba(0, 0, 0, 0.36);
+  --grid-line: rgba(255, 255, 255, 0.045);
+  --ring-track: rgba(255, 255, 255, 0.1);
 
-  --tone-ink-top: #5a616e;
-  --tone-ink-left: #404652;
-  --tone-ink-right: #2d323c;
-  --tone-ink-label: #f6f3ed;
+  --chip-bg: rgba(27, 29, 35, 0.94);
+  --chip-text: #eceae4;
+  --chip-stroke: rgba(255, 255, 255, 0.12);
+  --chip-shadow: rgba(0, 0, 0, 0.4);
 
-  --logo-coral-top: #f0927e;
-  --logo-coral-left: #d96d58;
-  --logo-coral-right: #b4533f;
-  --logo-amber-top: #e9bb68;
-  --logo-amber-left: #cf9634;
-  --logo-amber-right: #a47321;
-  --logo-blue-top: #7fb2de;
-  --logo-blue-left: #5488bf;
-  --logo-blue-right: #3d6a99;
+  /* ---------------- 2D 排序教学白板（深色 · 深炭暖灰） ---------------- */
+  --board-halo: #181a21;
+  --sort-card-bg: #262a33;
+  --sort-card-border: rgba(255, 255, 255, 0.16);
+  --sort-card-ink: #eceae4;
+  --sort-shadow: rgba(0, 0, 0, 0.42);
+
+  --sort-compare-bg: #3a3220;
+  --sort-compare-border: #d9b25a;
+  --sort-compare-ink: #f6dfa4;
+
+  --sort-swap-bg: #3d2723;
+  --sort-swap-border: #e08a76;
+  --sort-swap-ink: #f7b3a4;
+
+  --sort-pivot-bg: #2e2a45;
+  --sort-pivot-border: #a58ff0;
+  --sort-pivot-ink: #d9ccff;
+
+  --sort-settled-bg: #1f3a31;
+  --sort-settled-border: #5fb592;
+  --sort-settled-ink: #9fe0c2;
+
+  --sort-ordered-bar: #7fa8d8;
+  --sort-ordered-border: rgba(127, 168, 216, 0.4);
+
+  --sort-key-bg: #1f2d40;
+  --sort-key-border: #7fa8d8;
+  --sort-key-ink: #cfe2f8;
+  --sort-key-pill-ink: #101821;
+
+  --sort-tray-bg: #262a33;
+  --sort-tray-border: rgba(127, 168, 216, 0.42);
+  --sort-tray-active-bg: #1f2d40;
+  --sort-tray-active-border: #7fa8d8;
+  --sort-tray-active-ink: #cfe2f8;
+
+  --sort-hole-bg: rgba(127, 168, 216, 0.07);
+  --sort-hole-border: rgba(127, 168, 216, 0.55);
+  --sort-hole-ink: #a3c4ea;
+  --sort-ghost-bg: rgba(255, 255, 255, 0.02);
+  --sort-ghost-border: rgba(255, 255, 255, 0.22);
+  --sort-ghost-ink: #85827a;
+
+  --sort-bridge: #e2bc6a;
+  --sort-bridge-badge-bg: #2a2519;
+  --sort-bridge-ink: #f6dfa4;
+  --sort-pick: #7fa8d8;
+  --sort-mid: #a3c4ea;
 }
+
+/* 指针 / 胶囊按 tone 取色 */
+.tone-accent,
+.chip-tone-accent,
+.pointer-tone-accent {
+  --tone-top: var(--tone-accent-top);
+  --tone-left: var(--tone-accent-left);
+  --tone-right: var(--tone-accent-right);
+  --tone-label: var(--tone-accent-label);
+  --tone-text: var(--text-accent);
+  --tone-base: var(--accent);
+}
+.tone-info,
+.chip-tone-info,
+.pointer-tone-info {
+  --tone-top: var(--tone-info-top);
+  --tone-left: var(--tone-info-left);
+  --tone-right: var(--tone-info-right);
+  --tone-label: var(--tone-info-label);
+  --tone-text: var(--text-info);
+  --tone-base: var(--info);
+}
+.tone-ok,
+.chip-tone-ok,
+.pointer-tone-ok {
+  --tone-top: var(--tone-ok-top);
+  --tone-left: var(--tone-ok-left);
+  --tone-right: var(--tone-ok-right);
+  --tone-label: var(--tone-ok-label);
+  --tone-text: var(--text-ok);
+  --tone-base: var(--ok);
+}
+.tone-warn,
+.chip-tone-warn,
+.pointer-tone-warn {
+  --tone-top: var(--tone-warn-top);
+  --tone-left: var(--tone-warn-left);
+  --tone-right: var(--tone-warn-right);
+  --tone-label: var(--tone-warn-label);
+  --tone-text: var(--text-warn);
+  --tone-base: var(--warn);
+}
+.tone-muted,
+.chip-tone-muted,
+.pointer-tone-muted {
+  --tone-top: var(--tone-muted-top);
+  --tone-left: var(--tone-muted-left);
+  --tone-right: var(--tone-muted-right);
+  --tone-label: var(--tone-muted-label);
+  --tone-text: var(--ink-2);
+  --tone-base: var(--ink-3);
+}
+.tone-ink,
+.chip-tone-ink,
+.pointer-tone-ink {
+  --tone-top: var(--tone-ink-top);
+  --tone-left: var(--tone-ink-left);
+  --tone-right: var(--tone-ink-right);
+  --tone-label: var(--tone-ink-label);
+  --tone-text: var(--ink-2);
+  --tone-base: var(--ink-3);
+}
+.tone-base {
+  --tone-top: var(--tone-base-top);
+  --tone-left: var(--tone-base-left);
+  --tone-right: var(--tone-base-right);
+  --tone-label: var(--tone-base-label);
+  --tone-text: var(--ink-3);
+  --tone-base: var(--ink-muted);
+}
+
+.arrow-head--accent { fill: var(--text-accent); }
+.arrow-head--info { fill: var(--text-info); }
+.arrow-head--ok { fill: var(--text-ok); }
+.arrow-head--warn { fill: var(--text-warn); }
+.arrow-head--muted { fill: var(--ink-3); }
+.arrow-head--ink { fill: var(--ink-2); }

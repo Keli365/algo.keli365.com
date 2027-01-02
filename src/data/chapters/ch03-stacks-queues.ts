@@ -7,8 +7,8 @@ export const chapter03: Chapter = {
   title: L('栈与队列', 'Stacks & Queues'),
   tagline: L('两种“只动一端”的秩序', 'Two orders that only touch the ends'),
   description: L(
-    '在三维叠层里推入与弹出，在环形槽位上入队与出队：用空间结构理解 LIFO、FIFO 与取模回绕。',
-    'Push and pop on a 3D tower, enqueue and dequeue around a ring: understand LIFO, FIFO, and modulo wraparound through structure.',
+    '跟随机械爪在栈顶压入和弹出，观察队列首尾的移动与取模回绕。',
+    'Follow the claw as it pushes and pops, then trace the head and tail of a queue as they wrap around.',
   ),
   status: 'ready',
   plan: [],
@@ -18,7 +18,7 @@ export const chapter03: Chapter = {
       slug: 'stacks-queues',
       index: 1,
       number: 9,
-      title: L('栈（LIFO）：三维叠层与 Push / Pop', 'Stacks (LIFO): Push, Pop, and the Top'),
+      title: L('栈（LIFO）：入栈、查看与出栈', 'Stacks (LIFO): Push, Peek, and Pop'),
       subtitle: L(
         '像一摞盘子：只能从最上面放，也只能从最上面取；最后放进去的最先出来。',
         'Like a stack of plates: add and remove only at the top—last in, first out.',

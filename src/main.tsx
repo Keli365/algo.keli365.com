@@ -6,6 +6,7 @@ import './styles/base.css';
 import './styles/layout.css';
 import './styles/stage.css';
 import './styles/panels.css';
+import './styles/claw.css';
 
 const container = document.getElementById('root');
 if (!container) {

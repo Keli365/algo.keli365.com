@@ -91,14 +91,6 @@ export function IconMoon(props: IconProps) {
   );
 }
 
-export function IconMenu(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M4 7h16M4 12h16M4 17h10" />
-    </Svg>
-  );
-}
-
 export function IconClose(props: IconProps) {
   return (
     <Svg {...props}>
@@ -111,53 +103,6 @@ export function IconCheck(props: IconProps) {
   return (
     <Svg {...props}>
       <path d="M5 12.5l4.2 4.2L19 6.8" />
-    </Svg>
-  );
-}
-
-export function IconClock(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 7.5V12l3 2" />
-    </Svg>
-  );
-}
-
-export function IconLayers(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M12 3.5l8.5 4.6L12 12.7 3.5 8.1z" />
-      <path d="M3.5 12.2L12 16.8l8.5-4.6" />
-      <path d="M3.5 16.2L12 20.8l8.5-4.6" />
-    </Svg>
-  );
-}
-
-export function IconSparkles(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z" />
-      <path d="M18.5 15.5l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8z" />
-    </Svg>
-  );
-}
-
-export function IconLightbulb(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M9 18h6" />
-      <path d="M10 21h4" />
-      <path d="M8.2 14.5a6 6 0 1 1 7.6 0c-.6.5-.8 1-.8 1.5H9c0-.5-.2-1-.8-1.5z" />
-    </Svg>
-  );
-}
-
-export function IconGlobe(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M3.7 12h16.6M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5S9.6 5.8 12 3.5z" />
     </Svg>
   );
 }
@@ -178,15 +123,6 @@ export function IconArrowRight(props: IconProps) {
   );
 }
 
-export function IconBook(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21z" />
-      <path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20" />
-    </Svg>
-  );
-}
-
 export function IconHelp(props: IconProps) {
   return (
     <Svg {...props}>
@@ -201,6 +137,24 @@ export function IconCode(props: IconProps) {
   return (
     <Svg {...props}>
       <path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15" />
+    </Svg>
+  );
+}
+
+export function IconSearch(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M20 20l-4.3-4.3" />
+    </Svg>
+  );
+}
+
+export function IconBookOpen(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 6.5C10 4.8 7.3 4 4 4v14.5c3.3 0 6 .8 8 2.5 2-1.7 4.7-2.5 8-2.5V4c-3.3 0-6 .8-8 2.5z" />
+      <path d="M12 6.5v14.5" />
     </Svg>
   );
 }

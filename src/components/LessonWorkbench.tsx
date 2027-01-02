@@ -1,20 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
-import { formatTemplate, pickText, type UIStrings } from '../data/ui';
-import { totalLessons } from '../data/chapters';
-import { formatRouteHash, type LessonRoute } from '../lib/router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { UIStrings } from '../data/ui';
+import type { LessonRoute } from '../lib/router';
 import type { Chapter, Lang, Lesson } from '../types/content';
 import { CodePanel } from './CodePanel';
-import {
-  IconArrowLeft,
-  IconArrowRight,
-  IconCheck,
-  IconClock,
-  IconLayers,
-} from './Icons';
-import { IsometricStage } from './IsometricStage';
-import { NarrationCard } from './NarrationCard';
+import { ContentTabs, type ContentTab } from './ContentTabs';
+import { IsometricStage, stageMeta } from './IsometricStage';
+import { LessonHeader } from './LessonHeader';
+import { LessonNavLinks } from './LessonNavLinks';
+import { NarrationView } from './NarrationView';
 import { QuizCard } from './QuizCard';
-import { StateInspector } from './StateInspector';
 import { StepControls } from './StepControls';
 
 export interface AdjacentLesson {
@@ -37,6 +31,10 @@ export interface LessonWorkbenchProps {
 
 const BASE_STEP_MS = 2600;
 
+/**
+ * 单屏双栏工作台：左栏 = 头部 + 分段视图 + 内容 + 粘性播放控制；右栏 = 纯净舞台。
+ * 桌面端整页锁定 100dvh 不滚动，各栏内部自行滚动。
+ */
 export function LessonWorkbench({
   chapter,
   lesson,
@@ -53,15 +51,22 @@ export function LessonWorkbench({
   const [stepIndex, setStepIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
+  const [tab, setTab] = useState<ContentTab>('narration');
   const [activeN, setActiveN] = useState<number | null>(null);
 
   const safeIndex = Math.min(Math.max(stepIndex, 0), maxIndex);
   const step = steps[safeIndex];
   const prevStep = safeIndex > 0 ? steps[safeIndex - 1] : null;
+  const sceneN = lesson.sceneKind === 'complexity' && step.scene.mode === 'workload' ? (activeN ?? step.scene.n) : 16;
+  const meta = useMemo(() => stageMeta(lesson, step, lang, sceneN), [lesson, step, lang, sceneN]);
 
   useEffect(() => {
-    document.title = `${pickText(lesson.title, lang)} · Algo Lab`;
-  }, [lesson.title, lang]);
+    document.title = `${lesson.title[lang]} · ${t.brand}`;
+  }, [lesson.title, lang, t.brand]);
+
+  useEffect(() => {
+    setTab('narration');
+  }, [lesson.id]);
 
   const goPrev = useCallback(() => {
     setPlaying(false);
@@ -112,25 +117,15 @@ export function LessonWorkbench({
   // 键盘快捷键：焦点位于交互控件或按下组合键时一律不拦截，避免抢占原生控件交互。
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      // 事件目标不一定是 Element（如 document / window）：用 instanceof 而非真值判断防御。
+      const target = event.target;
       if (
-        event.defaultPrevented ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        event.shiftKey
+        target instanceof Element &&
+        target.closest('input, textarea, select, button, a, [role="button"], [role="slider"], [role="tab"], [contenteditable]')
       ) {
         return;
       }
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        target.closest(
-          'input, textarea, select, button, a, [role="button"], [role="slider"], [contenteditable]',
-        )
-      ) {
-        return;
-      }
-
       switch (event.key) {
         case 'ArrowLeft':
           event.preventDefault();
@@ -154,175 +149,63 @@ export function LessonWorkbench({
           break;
       }
     };
-
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [goPrev, goNext, togglePlay, reset]);
 
   return (
-    <article className="lesson">
-      <header className="lesson-header">
-        <div className="lesson-header__main">
-          <p className="eyebrow lesson-header__eyebrow">
-            <span>{formatTemplate(t.lessonHeader.chapter, { n: String(chapter.number).padStart(2, '0') })}</span>
-            <span className="eyebrow__dot" aria-hidden="true">
-              ·
-            </span>
-            <span>{formatTemplate(t.lessonHeader.lesson, { n: String(lesson.index).padStart(2, '0') })}</span>
-            <span className="eyebrow__dot" aria-hidden="true">
-              ·
-            </span>
-            <span>{formatTemplate(t.lessonHeader.global, { n: lesson.number, total: totalLessons })}</span>
-          </p>
-          <h1 className="lesson-title">{pickText(lesson.title, lang)}</h1>
-          <p className="lesson-subtitle">{pickText(lesson.subtitle, lang)}</p>
-          <div className="lesson-badges">
-            <span className="complexity-badge complexity-badge--time">
-              <IconClock size={15} />
-              <span className="complexity-badge__label">{t.lessonHeader.time}</span>
-              <code>{lesson.complexity.time}</code>
-            </span>
-            <span className="complexity-badge complexity-badge--space">
-              <IconLayers size={15} />
-              <span className="complexity-badge__label">{t.lessonHeader.space}</span>
-              <code>{lesson.complexity.space}</code>
-            </span>
-            {completed ? (
-              <span className="done-badge">
-                <IconCheck size={13} />
-                {t.lessonHeader.completed}
-              </span>
-            ) : null}
-          </div>
+    <div className="workbench">
+      <article className="pane pane-left" aria-label={lesson.title[lang]}>
+        <LessonHeader chapter={chapter} lesson={lesson} lang={lang} t={t} completed={completed} />
+        <ContentTabs tab={tab} quizDone={completed} t={t} onChange={setTab} />
+        <div className={`pane-body ${tab === 'code' ? 'pane-body--code' : ''}`} key={tab}>
+          {tab === 'narration' ? (
+            <div role="tabpanel" id="panel-narration" aria-labelledby="tab-narration">
+              <NarrationView
+                lesson={lesson}
+                step={step}
+                stepIndex={safeIndex}
+                prevStep={prevStep}
+                lang={lang}
+                t={t}
+                caption={meta.caption}
+                activeN={activeN}
+                onQuizNudge={() => setTab('quiz')}
+              />
+            </div>
+          ) : null}
+          {tab === 'code' ? <CodePanel code={lesson.code} step={step} lang={lang} t={t} /> : null}
+          {tab === 'quiz' ? <QuizCard lesson={lesson} lang={lang} t={t} completed={completed} onComplete={onComplete} /> : null}
         </div>
-        <div className="lesson-header__num" aria-hidden="true">
-          {String(lesson.number).padStart(2, '0')}
-        </div>
-      </header>
+        <footer className="pane-foot">
+          <StepControls
+            stepIndex={safeIndex}
+            total={steps.length}
+            playing={playing}
+            speed={speed}
+            t={t}
+            onPrev={goPrev}
+            onNext={goNext}
+            onTogglePlay={togglePlay}
+            onReset={reset}
+            onSeek={seek}
+            onSpeedChange={setSpeed}
+          />
+          <LessonNavLinks prev={prev} next={next} lang={lang} t={t} onNavigate={onNavigate} />
+        </footer>
+      </article>
 
-      <IsometricStage
-        lesson={lesson}
-        step={step}
-        stepIndex={safeIndex}
-        lang={lang}
-        onNChange={setActiveN}
-      />
-
-      <StateInspector
-        lesson={lesson}
-        step={step}
-        prevStep={prevStep}
-        lang={lang}
-        activeN={activeN}
-      />
-
-      <section className="panel step-card" aria-label={t.narration.eyebrow}>
-        <StepControls
-          stepIndex={safeIndex}
-          total={steps.length}
-          playing={playing}
-          speed={speed}
-          t={t}
-          onPrev={goPrev}
-          onNext={goNext}
-          onTogglePlay={togglePlay}
-          onReset={reset}
-          onSeek={seek}
-          onSpeedChange={setSpeed}
-        />
-        <NarrationCard
+      <section className="pane pane-right" aria-label={t.stage.title}>
+        <IsometricStage
+          lesson={lesson}
           step={step}
           stepIndex={safeIndex}
-          total={steps.length}
           lang={lang}
-          t={t}
+          note={meta.note}
+          onNChange={setActiveN}
         />
       </section>
-
-      <div className="lesson-bottom">
-        <CodePanel code={lesson.code} step={step} lang={lang} t={t} />
-        <aside className="lesson-side">
-          <QuizCard
-            lesson={lesson}
-            lang={lang}
-            t={t}
-            completed={completed}
-            onComplete={onComplete}
-          />
-          <div className="takeaway-card">
-            <p className="eyebrow">{lang === 'zh' ? 'TAKEAWAY' : 'TAKEAWAY'}</p>
-            <p className="takeaway-card__text">{pickText(lesson.takeaway, lang)}</p>
-          </div>
-        </aside>
-      </div>
-
-      <nav className="lesson-nav" aria-label={lang === 'zh' ? '上一课 / 下一课' : 'Previous / next lesson'}>
-        {prev ? (
-          <a
-            className="lesson-nav__card lesson-nav__card--prev"
-            href={formatRouteHash(prev.route)}
-            onClick={onNavigate}
-          >
-            <span className="lesson-nav__dir">
-              <IconArrowLeft size={16} />
-              {t.lessonNav.prev}
-            </span>
-            <span className="lesson-nav__meta">
-              {formatTemplate(t.lessonNav.chapter, { n: String(prev.chapter.number).padStart(2, '0') })}
-              {' · '}
-              {formatTemplate(t.lessonNav.lesson, { n: String(prev.lesson.index).padStart(2, '0') })}
-            </span>
-            <span className="lesson-nav__title">{pickText(prev.lesson.title, lang)}</span>
-          </a>
-        ) : (
-          <span className="lesson-nav__card is-disabled">
-            <span className="lesson-nav__dir">
-              <IconArrowLeft size={16} />
-              {t.lessonNav.prev}
-            </span>
-            <span className="lesson-nav__title">{t.lessonNav.first}</span>
-          </span>
-        )}
-
-        {next ? (
-          <a
-            className="lesson-nav__card lesson-nav__card--next"
-            href={formatRouteHash(next.route)}
-            onClick={onNavigate}
-          >
-            <span className="lesson-nav__dir">
-              {t.lessonNav.next}
-              <IconArrowRight size={16} />
-            </span>
-            <span className="lesson-nav__meta">
-              {formatTemplate(t.lessonNav.chapter, { n: String(next.chapter.number).padStart(2, '0') })}
-              {' · '}
-              {formatTemplate(t.lessonNav.lesson, { n: String(next.lesson.index).padStart(2, '0') })}
-            </span>
-            <span className="lesson-nav__title">{pickText(next.lesson.title, lang)}</span>
-          </a>
-        ) : (
-          <span className="lesson-nav__card is-disabled">
-            <span className="lesson-nav__dir">
-              {t.lessonNav.next}
-              <IconArrowRight size={16} />
-            </span>
-            <span className="lesson-nav__title">{t.lessonNav.last}</span>
-          </span>
-        )}
-      </nav>
-
-      <footer className="site-foot">
-        <span>{t.footer.built}</span>
-        <span className="site-foot__dot" aria-hidden="true">
-          ·
-        </span>
-        <span>{t.footer.note}</span>
-        <span className="site-foot__dot" aria-hidden="true">
-          ·
-        </span>
-        <span>{t.footer.rights}</span>
-      </footer>
-    </article>
+    </div>
   );
 }
+

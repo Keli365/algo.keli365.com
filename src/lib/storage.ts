@@ -90,3 +90,30 @@ export function prefersReducedMotion(): boolean {
     return false;
   }
 }
+
+/** 首次打开使用深海蓝，尊重已保存的手动选择。 */
+export const DEFAULT_THEME: Theme = 'dark';
+
+/** 与 `<meta name="theme-color">` 对应的顶栏颜色；`public/theme-init.js` 首屏同步使用同一组值。 */
+export const THEME_COLORS: Record<Theme, string> = { dark: '#0a1424', light: '#f8fafc' };
+
+/** 保留旧调用签名。系统浅色偏好不会覆盖工作台的默认深色。 */
+export function resolveInitialTheme(stored: Theme | null, _systemPrefersDark?: boolean | null): Theme {
+  return stored === 'light' || stored === 'dark' ? stored : DEFAULT_THEME;
+}
+
+/**
+ * 系统主题偏好（三态）：匹配 `prefers-color-scheme: dark` → `true`；
+ * 匹配 `prefers-color-scheme: light` → `false`；都不匹配 / 无 matchMedia / 非浏览器环境 → `null`（无偏好）。
+ * 供需要单独检测系统偏好的视图使用。
+ */
+export function systemPrefersDark(): boolean | null {
+  try {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return null;
+    if (window.matchMedia('(prefers-color-scheme: dark)').matches) return true;
+    if (window.matchMedia('(prefers-color-scheme: light)').matches) return false;
+    return null;
+  } catch {
+    return null;
+  }
+}

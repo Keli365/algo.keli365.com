@@ -233,6 +233,23 @@ function validateSortingScene(scene: SortingSceneState, where: string): void {
     expect(scene.keyValue, `${where}.keyValue with hole`).not.toBeNull();
     expect(Number.isFinite(scene.keyValue), `${where}.keyValue finite`).toBe(true);
   }
+  if (scene.mergeTray !== undefined) {
+    expect(Array.isArray(scene.mergeTray), `${where}.mergeTray array`).toBe(true);
+    for (const [index, item] of scene.mergeTray.entries()) {
+      expect(Number.isFinite(item.value), `${where}.mergeTray[${index}].value`).toBe(true);
+    }
+  }
+  if (scene.mergeTraySize !== undefined) {
+    expect(Number.isInteger(scene.mergeTraySize), `${where}.mergeTraySize integer`).toBe(true);
+    expect(scene.mergeTraySize, `${where}.mergeTraySize positive`).toBeGreaterThan(0);
+    expect(scene.mergeTray?.length ?? 0, `${where}.mergeTray fits size`).toBeLessThanOrEqual(scene.mergeTraySize);
+  }
+  for (const index of scene.consumed ?? []) {
+    expect(inRange(index, 0, max), `${where}.consumed ${index}`).toBe(true);
+  }
+  if (scene.pickFrom !== undefined && scene.pickFrom !== null) {
+    expect(inRange(scene.pickFrom, 0, max), `${where}.pickFrom`).toBe(true);
+  }
 }
 
 function validateScene(lesson: Lesson, scene: SceneState, where: string): void {
@@ -423,9 +440,9 @@ describe.each(allLessons.map((lesson) => [lesson.id, lesson] as const))('lesson 
     expect(inRange(lesson.quiz.answer, 0, lesson.quiz.options.length - 1), `${lesson.id}.quiz.answer range`).toBe(true);
   });
 
-  it('has 5–8 valid, bilingual, scene-consistent steps', () => {
+  it('has 5–12 valid, bilingual, scene-consistent steps', () => {
     expect(lesson.steps.length, `${lesson.id}.steps`).toBeGreaterThanOrEqual(5);
-    expect(lesson.steps.length, `${lesson.id}.steps`).toBeLessThanOrEqual(8);
+    expect(lesson.steps.length, `${lesson.id}.steps`).toBeLessThanOrEqual(12);
     const stepIds = new Set<string>();
     lesson.steps.forEach((step, index) => {
       expect(stepIds.has(step.id), `${lesson.id} duplicate step id ${step.id}`).toBe(false);
@@ -497,8 +514,19 @@ describe('scene coverage', () => {
     }
   });
 
-  it('formats sidebar chapter and lesson counts from actual data', () => {
-    const summary = formatTemplate(getUI('zh').sidebar.summary, {
+  it('uses neutral interactive-stage copy in both languages', () => {
+    expect(getUI('zh').stage.aria).toBe('交互算法舞台');
+    expect(getUI('en').stage.aria).toBe('Interactive algorithm stage');
+    expect(getUI('zh').footer.note).toContain('交互算法舞台');
+    expect(getUI('en').footer.note).toContain('Interactive algorithm stage');
+    for (const lang of ['zh', 'en'] as const) {
+      expect(getUI(lang).stage.aria).not.toMatch(/等距|isometric|2\.5D/i);
+      expect(getUI(lang).footer.note).not.toMatch(/等距|isometric|2\.5D/i);
+    }
+  });
+
+  it('formats catalog chapter and lesson counts from actual data', () => {
+    const summary = formatTemplate(getUI('zh').catalog.summary, {
       readyChapters: readyChapters.length,
       readyLessons: totalLessons,
       totalChapters: chapters.length,

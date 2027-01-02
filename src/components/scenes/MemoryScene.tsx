@@ -1,6 +1,7 @@
 import { StageDefs } from '../iso/StageDefs';
 import { IsoBlock } from '../iso/IsoBlock';
 import { IsoChip } from '../iso/IsoChip';
+import { IsoPointer } from '../iso/IsoPointer';
 import { isoArcPath, isoProject, type IsoPoint } from '../../engine/iso';
 import { formatHexAddress, formatNumber, hexAddress, parseHexAddress } from '../../lib/format';
 import { getUI, pickText } from '../../data/ui';
@@ -14,9 +15,40 @@ import type {
   MemorySceneState,
   ResizeSceneState,
 } from '../../types/scene';
-import { StageBadge, StageCaption, StageTop } from './StageChrome';
+import type { StageMeta } from './ComplexityScene';
 
 const VIEWBOX = '0 0 920 540';
+
+/** 舞台元信息：说明文字进左栏讲解区，右上角最多一行上下文提示。 */
+export function memoryStageMeta(state: MemorySceneState, lang: Lang): StageMeta {
+  const t = getUI(lang);
+  if (state.mode === 'array') {
+    const formula = state.formula;
+    return {
+      caption: pickText(state.caption, lang),
+      note: formula
+        ? `${formula.base} + ${formula.index} × ${formula.size} = ${formula.address}`
+        : (state.name ?? 'A'),
+    };
+  }
+  if (state.mode === 'resize') {
+    const phaseLabel = {
+      full: t.stage.full,
+      allocate: t.stage.allocate,
+      copy: t.stage.copyPhase,
+      release: t.stage.releasePhase,
+      write: t.stage.writePhase,
+      done: t.stage.donePhase,
+    }[state.phase];
+    return { caption: pickText(state.caption, lang), note: `${phaseLabel} · ${t.stage.copied} ${state.copied} / ${state.oldValues.length}` };
+  }
+  const headPointer = state.pointers.find((pointer) => pointer.label === 'head');
+  const headNode = headPointer ? state.nodes.find((node) => node.id === headPointer.nodeId) : undefined;
+  return {
+    caption: pickText(state.caption, lang),
+    note: headNode ? `head → ${formatHexAddress(parseHexAddress(headNode.address))}` : `${t.stage.nodes} = ${state.nodes.length}`,
+  };
+}
 
 interface CellVisual {
   tone: IsoTone;
@@ -67,75 +99,66 @@ function ArrayStage({ state, lang }: { state: ArraySceneState; lang: Lang }) {
   const platformW = (count - 1) * spacing + blockW + 0.7;
   const base = state.baseAddress ?? '0x100';
   const cellSize = state.cellSize ?? 4;
-  const formula = state.formula;
+
+  const active = state.activeIndex ?? null;
 
   return (
-    <>
-      <svg
-        viewBox={VIEWBOX}
-        className="iso-svg"
-        role="img"
-        aria-label={`${t.stage.aria}: ${t.stage.sceneMemory} — ${state.name ?? 'A'}`}
-      >
-        <StageDefs />
-        <g transform="translate(300 146)">
-          <IsoBlock
-            x={-0.35}
-            y={-0.35}
-            z={-0.16}
-            h={0.16}
-            w={platformW}
-            d={1.65}
-            scale={scale}
-            tone="base"
-            shadow={false}
+    <svg
+      viewBox={VIEWBOX}
+      className="iso-svg"
+      role="img"
+      aria-label={`${t.stage.aria}: ${t.stage.sceneMemory} — ${state.name ?? 'A'}`}
+    >
+      <StageDefs />
+      <g transform="translate(300 150)">
+        <IsoBlock
+          x={-0.35}
+          y={-0.35}
+          z={-0.16}
+          h={0.16}
+          w={platformW}
+          d={1.65}
+          scale={scale}
+          tone="base"
+          shadow={false}
+          animated={false}
+        />
+        {state.cells.map((cell, index) => {
+          const visual = cellVisual(cell.state, cell.value);
+          const isActive = cell.state === 'active';
+          return (
+            <IsoBlock
+              key={index}
+              x={index * spacing}
+              y={0}
+              z={visual.z}
+              w={blockW}
+              d={blockW}
+              h={blockH}
+              scale={scale}
+              tone={visual.tone}
+              opacity={visual.opacity}
+              ghost={visual.ghost}
+              glow={isActive}
+              bob={isActive}
+              topLabel={cell.value === null ? '∅' : cell.value}
+              projectTopLabel={cell.value === null || String(cell.value).length <= 3}
+              frontLabel={hexAddress(base, index, cellSize)}
+              frontLabelClass="iso-addr"
+            />
+          );
+        })}
+        {active !== null && state.cells[active] ? (
+          <IsoPointer
+            key="array-cursor"
+            x={isoProject(active * spacing + blockW / 2, blockW / 2, 0.2 + blockH, scale).x}
+            y={isoProject(active * spacing + blockW / 2, blockW / 2, 0.2 + blockH, scale).y}
+            label={state.shiftDir === 'right' ? `→ ${t.stage.shiftRight}` : state.shiftDir === 'left' ? `← ${t.stage.shiftLeft}` : `i = ${active}`}
+            tone={state.shiftDir ? 'warn' : 'accent'}
           />
-          {state.cells.map((cell, index) => {
-            const visual = cellVisual(cell.state, cell.value);
-            return (
-              <IsoBlock
-                key={index}
-                x={index * spacing}
-                y={0}
-                z={visual.z}
-                w={blockW}
-                d={blockW}
-                h={blockH}
-                scale={scale}
-                tone={visual.tone}
-                opacity={visual.opacity}
-                ghost={visual.ghost}
-                topLabel={cell.value === null ? '∅' : cell.value}
-                frontLabel={hexAddress(base, index, cellSize)}
-                frontLabelClass="iso-addr"
-              />
-            );
-          })}
-        </g>
-      </svg>
-      <StageTop
-        left={
-          <>
-            <StageBadge tone="ink">{state.name ?? 'A'}</StageBadge>
-            {formula ? (
-              <StageBadge tone="accent">
-                {`${t.stage.formulaLabel}: ${formula.base} + ${formula.index} × ${formula.size} = ${formula.address}`}
-              </StageBadge>
-            ) : null}
-          </>
-        }
-        right={
-          state.shiftDir ? (
-            <StageBadge tone="warn">
-              {state.shiftDir === 'right'
-                ? `→ ${t.stage.shiftRight}`
-                : `← ${t.stage.shiftLeft}`}
-            </StageBadge>
-          ) : null
-        }
-      />
-      <StageCaption text={pickText(state.caption, lang)} />
-    </>
+        ) : null}
+      </g>
+    </svg>
   );
 }
 
@@ -162,178 +185,159 @@ function ResizeStage({ state, lang }: { state: ResizeSceneState; lang: Lang }) {
   const newChipTop = isoProject(blockW / 2, newY + blockW / 2, 0.02 + blockH, scale);
   const incomingTop = isoProject(4 * spacing + blockW / 2, newY + blockW / 2, 0.02 + blockH, scale);
 
-  const phaseLabel = {
-    full: t.stage.full,
-    allocate: t.stage.allocate,
-    copy: t.stage.copyPhase,
-    release: t.stage.releasePhase,
-    write: t.stage.writePhase,
-    done: t.stage.donePhase,
-  }[state.phase];
-  const phaseTone = {
-    full: 'warn',
-    allocate: 'info',
-    copy: 'info',
-    release: 'ok',
-    write: 'accent',
-    done: 'ok',
-  }[state.phase] as 'warn' | 'info' | 'accent' | 'ok';
-
   return (
-    <>
-      <svg
-        viewBox={VIEWBOX}
-        className="iso-svg"
-        role="img"
-        aria-label={`${t.stage.aria}: ${t.stage.sceneMemory} — dynamic array resize, capacity ${oldCount} to ${newCount || oldCount * 2}`}
-      >
-        <StageDefs />
-        <g transform="translate(384 122)">
+    <svg
+      viewBox={VIEWBOX}
+      className="iso-svg"
+      role="img"
+      aria-label={`${t.stage.aria}: ${t.stage.sceneMemory} — dynamic array resize, capacity ${oldCount} to ${newCount || oldCount * 2}`}
+    >
+      <StageDefs />
+      <g transform="translate(384 122)">
+        <IsoBlock
+          x={-0.3}
+          y={oldY - 0.3}
+          z={-0.16}
+          h={0.16}
+          w={oldPlatformW}
+          d={1.5}
+          scale={scale}
+          tone="base"
+          shadow={false}
+          animated={false}
+        />
+        {showNew ? (
           <IsoBlock
             x={-0.3}
-            y={oldY - 0.3}
+            y={newY - 0.3}
             z={-0.16}
             h={0.16}
-            w={oldPlatformW}
+            w={newPlatformW}
             d={1.5}
             scale={scale}
             tone="base"
             shadow={false}
+            animated={false}
           />
-          {showNew ? (
+        ) : null}
+
+        {/* 旧数组 */}
+        {state.oldValues.map((value, index) => {
+          const isFull = state.phase === 'full';
+          const dim = state.phase === 'release' || state.phase === 'write' || state.phase === 'done';
+          return (
             <IsoBlock
-              x={-0.3}
-              y={newY - 0.3}
-              z={-0.16}
-              h={0.16}
-              w={newPlatformW}
-              d={1.5}
+              key={`old-${index}`}
+              x={index * spacing}
+              y={oldY}
+              z={0.02}
+              w={blockW}
+              d={blockW}
+              h={blockH}
               scale={scale}
-              tone="base"
-              shadow={false}
+              tone={isFull ? 'accent' : 'muted'}
+              opacity={dim ? 0.22 : isFull ? 1 : 0.8}
+              glow={isFull}
+              topLabel={value ?? '∅'}
+              projectTopLabel
             />
-          ) : null}
+          );
+        })}
 
-          {/* 旧数组 */}
-          {state.oldValues.map((value, index) => {
-            const isFull = state.phase === 'full';
-            const dim = state.phase === 'release' || state.phase === 'write' || state.phase === 'done';
-            return (
-              <IsoBlock
-                key={`old-${index}`}
-                x={index * spacing}
-                y={oldY}
-                z={0.02}
-                w={blockW}
-                d={blockW}
-                h={blockH}
-                scale={scale}
-                tone={isFull ? 'accent' : 'muted'}
-                opacity={dim ? 0.28 : isFull ? 1 : 0.72}
-                topLabel={value ?? '∅'}
-              />
-            );
-          })}
+        {/* 新数组 */}
+        {showNew
+          ? state.newValues.map((value, index) => {
+              const isEmpty = value === null;
+              const isIncoming =
+                state.newValue !== null &&
+                state.newValue !== undefined &&
+                index === 4 &&
+                state.phase === 'write';
+              const tone: IsoTone = isEmpty
+                ? 'muted'
+                : isIncoming
+                  ? 'accent'
+                  : state.phase === 'done'
+                    ? 'ok'
+                    : 'info';
+              return (
+                <IsoBlock
+                  key={`new-${index}`}
+                  x={index * spacing}
+                  y={newY}
+                  z={isIncoming ? 0.18 : 0.02}
+                  w={blockW}
+                  d={blockW}
+                  h={blockH}
+                  scale={scale}
+                  tone={tone}
+                  opacity={isEmpty ? 0.9 : 1}
+                  ghost={isEmpty}
+                  glow={isIncoming}
+                  bob={isIncoming}
+                  topLabel={isEmpty ? '·' : value}
+                  projectTopLabel
+                />
+              );
+            })
+          : null}
 
-          {/* 新数组 */}
-          {showNew
-            ? state.newValues.map((value, index) => {
-                const isEmpty = value === null;
-                const isIncoming =
-                  state.newValue !== null &&
-                  state.newValue !== undefined &&
-                  index === 4 &&
-                  state.phase === 'write';
-                const tone: IsoTone = isEmpty
-                  ? 'muted'
-                  : isIncoming
-                    ? 'accent'
-                    : state.phase === 'done'
-                      ? 'ok'
-                      : 'info';
-                return (
-                  <IsoBlock
-                    key={`new-${index}`}
-                    x={index * spacing}
-                    y={newY}
-                    z={isIncoming ? 0.18 : 0.02}
-                    w={blockW}
-                    d={blockW}
-                    h={blockH}
-                    scale={scale}
-                    tone={tone}
-                    opacity={isEmpty ? 0.9 : 1}
-                    ghost={isEmpty}
-                    topLabel={isEmpty ? '·' : value}
-                  />
-                );
-              })
-            : null}
+        {/* 迁移弧线（琥珀色，带流动虚线） */}
+        {showArrows
+          ? Array.from({ length: state.copied }, (_, index) => {
+              const from = isoProject(
+                index * spacing + blockW / 2,
+                oldY + blockW / 2,
+                0.02 + blockH + 0.06,
+                scale,
+              );
+              const to = isoProject(
+                index * spacing + blockW / 2,
+                newY + blockW / 2,
+                0.02 + blockH + 0.06,
+                scale,
+              );
+              return (
+                <path
+                  key={`move-${index}`}
+                  d={isoArcPath(from, to, { lift: 16 + index * 3, bend: -0.12 })}
+                  className="iso-curve-path curve-info iso-curve-flow"
+                  strokeWidth={2}
+                  fill="none"
+                  markerEnd="url(#arrow-info)"
+                />
+              );
+            })
+          : null}
 
-          {/* 迁移弧线 */}
-          {showArrows
-            ? Array.from({ length: state.copied }, (_, index) => {
-                const from = isoProject(
-                  index * spacing + blockW / 2,
-                  oldY + blockW / 2,
-                  0.02 + blockH + 0.06,
-                  scale,
-                );
-                const to = isoProject(
-                  index * spacing + blockW / 2,
-                  newY + blockW / 2,
-                  0.02 + blockH + 0.06,
-                  scale,
-                );
-                return (
-                  <path
-                    key={`move-${index}`}
-                    d={isoArcPath(from, to, { lift: 16 + index * 3, bend: -0.12 })}
-                    className="iso-curve-path curve-accent"
-                    strokeWidth={2}
-                    fill="none"
-                    markerEnd="url(#arrow-accent)"
-                  />
-                );
-              })
-            : null}
-
-          {/* 行标签 */}
+        {/* 行标签 */}
+        <IsoChip
+          x={oldChipTop.x - 70}
+          y={oldChipTop.y + 40}
+          label={`${t.stage.oldArray} · cap ${oldCount}`}
+          tone="muted"
+          animated={false}
+        />
+        {showNew ? (
           <IsoChip
-            x={oldChipTop.x}
-            y={oldChipTop.y - 26}
-            label={`${t.stage.oldArray} · cap ${oldCount}`}
-            tone="muted"
+            x={newChipTop.x - 70}
+            y={newChipTop.y + 40}
+            label={`${t.stage.newArray} · cap ${newCount}`}
+            tone="info"
+            animated={false}
           />
-          {showNew ? (
-            <IsoChip
-              x={newChipTop.x}
-              y={newChipTop.y - 26}
-              label={`${t.stage.newArray} · cap ${newCount}`}
-              tone="info"
-            />
-          ) : null}
-          {showNew && state.newValue !== null && state.newValue !== undefined && !['write', 'done'].includes(state.phase) ? (
-            <IsoChip
-              x={incomingTop.x}
-              y={incomingTop.y - 26}
-              label={t.stage.pushIncoming.replace('{v}', formatNumber(state.newValue))}
-              tone="accent"
-            />
-          ) : null}
-        </g>
-      </svg>
-      <StageTop
-        left={<StageBadge tone={phaseTone}>{phaseLabel}</StageBadge>}
-        right={
-          <>
-            <StageBadge tone="muted">{`${t.stage.copied} ${state.copied} / ${oldCount}`}</StageBadge>
-            <StageBadge tone="info">{`${t.stage.newArray} cap ${newCount || oldCount * 2}`}</StageBadge>
-          </>
-        }
-      />
-      <StageCaption text={pickText(state.caption, lang)} />
-    </>
+        ) : null}
+        {showNew && state.newValue !== null && state.newValue !== undefined && !['write', 'done'].includes(state.phase) ? (
+          <IsoChip
+            key="incoming"
+            x={incomingTop.x}
+            y={incomingTop.y - 34}
+            label={t.stage.pushIncoming.replace('{v}', formatNumber(state.newValue))}
+            tone="accent"
+          />
+        ) : null}
+      </g>
+    </svg>
   );
 }
 
@@ -404,8 +408,6 @@ function LinkedStage({ state, lang }: { state: LinkedSceneState; lang: Lang }) {
   const topZ = baseZ + blockH;
   const nodeMap = new Map(state.nodes.map((node) => [node.id, node]));
   const sortedNodes = [...state.nodes].sort((a, b) => a.x + a.y - (b.x + b.y));
-  const headPointer = state.pointers.find((pointer) => pointer.label === 'head');
-  const headNode = headPointer ? nodeMap.get(headPointer.nodeId) : undefined;
 
   const pointerSlots = new Map<string, number>();
   const pointers = state.pointers.map((pointer) => {
@@ -414,138 +416,115 @@ function LinkedStage({ state, lang }: { state: LinkedSceneState; lang: Lang }) {
     const slot = pointerSlots.get(pointer.nodeId) ?? 0;
     pointerSlots.set(pointer.nodeId, slot + 1);
     const top = isoProject(node.x + blockW / 2, node.y + blockW / 2, topZ, scale);
-    return {
-      ...pointer,
-      x: top.x,
-      y: top.y - 30 - slot * 24,
-      stemTop: top.y - 30 - slot * 24 + 11,
-      stemBottom: top.y - 10,
-    };
+    return { ...pointer, x: top.x, y: top.y, stack: slot };
   });
 
   return (
-    <>
-      <svg
-        viewBox={VIEWBOX}
-        className="iso-svg"
-        role="img"
-        aria-label={`${t.stage.aria}: ${t.stage.sceneMemory} — linked list with ${state.nodes.length} nodes`}
-      >
-        <StageDefs />
-        <g transform="translate(470 150)">
+    <svg
+      viewBox={VIEWBOX}
+      className="iso-svg"
+      role="img"
+      aria-label={`${t.stage.aria}: ${t.stage.sceneMemory} — linked list with ${state.nodes.length} nodes`}
+    >
+      <StageDefs />
+      <g transform="translate(470 150)">
+        <IsoBlock
+          x={-0.3}
+          y={0.4}
+          z={-0.16}
+          h={0.16}
+          w={4.7}
+          d={3.5}
+          scale={scale}
+          tone="base"
+          shadow={false}
+          animated={false}
+        />
+
+        {sortedNodes.map((node) => (
           <IsoBlock
-            x={-0.3}
-            y={0.4}
-            z={-0.16}
-            h={0.16}
-            w={4.7}
-            d={3.5}
+            key={node.id}
+            x={node.x}
+            y={node.y}
+            z={baseZ}
+            w={blockW}
+            d={blockW}
+            h={blockH}
             scale={scale}
-            tone="base"
-            shadow={false}
+            tone={NODE_TONE[node.state ?? 'idle']}
+            glow={node.state === 'active'}
+            bob={node.state === 'active'}
+            topLabel={node.value}
+            projectTopLabel
+            frontLabel={node.address}
+            frontLabelClass="iso-addr"
           />
+        ))}
 
-          {sortedNodes.map((node) => (
-            <IsoBlock
-              key={node.id}
-              x={node.x}
-              y={node.y}
-              z={baseZ}
-              w={blockW}
-              d={blockW}
-              h={blockH}
-              scale={scale}
-              tone={NODE_TONE[node.state ?? 'idle']}
-              topLabel={node.value}
-              frontLabel={node.address}
-              frontLabelClass="iso-addr"
-              className={node.state === 'new' ? 'iso-enter' : undefined}
-            />
-          ))}
-
-          {/* 指针连线 */}
-          {state.arrows.map((arrow) => {
-            const fromNode = nodeMap.get(arrow.from);
-            if (!fromNode) return null;
-            const style = arrowStyle(arrow);
-            const from = isoProject(
-              fromNode.x + blockW - 0.06,
-              fromNode.y + blockW / 2,
-              topZ,
+        {/* 指针连线 */}
+        {state.arrows.map((arrow) => {
+          const fromNode = nodeMap.get(arrow.from);
+          if (!fromNode) return null;
+          const style = arrowStyle(arrow);
+          const from = isoProject(
+            fromNode.x + blockW - 0.06,
+            fromNode.y + blockW / 2,
+            topZ,
+            scale,
+          );
+          let to: IsoPoint;
+          if (arrow.to === null) {
+            to = isoProject(
+              fromNode.x + blockW + 1.55,
+              fromNode.y + 1.35,
+              0.38,
               scale,
             );
-            let to: IsoPoint;
-            if (arrow.to === null) {
-              to = isoProject(
-                fromNode.x + blockW + 1.55,
-                fromNode.y + 1.35,
-                0.38,
-                scale,
-              );
-            } else {
-              const toNode = nodeMap.get(arrow.to);
-              if (!toNode) return null;
-              to = isoProject(toNode.x + 0.06, toNode.y + blockW / 2, topZ, scale);
-            }
-            const path = isoArcPath(from, to, { lift: style.lift, bend: style.bend });
-            return (
-              <g key={`${arrow.from}-${arrow.to ?? 'null'}-${arrow.kind ?? 'next'}`}>
-                <path
-                  d={path}
-                  className={`iso-curve-path curve-${style.tone}`}
-                  strokeWidth={style.width}
-                  strokeDasharray={style.dashed ? '6 5' : undefined}
-                  fill="none"
-                  markerEnd={`url(#arrow-${style.tone})`}
-                />
-                {arrow.to === null ? (
-                  <text
-                    x={to.x + 10}
-                    y={to.y + 16}
-                    className={`curve-label curve-${style.tone}`}
-                    textAnchor="start"
-                  >
-                    {t.stage.nullLabel}
-                  </text>
-                ) : null}
-              </g>
-            );
-          })}
+          } else {
+            const toNode = nodeMap.get(arrow.to);
+            if (!toNode) return null;
+            to = isoProject(toNode.x + 0.06, toNode.y + blockW / 2, topZ, scale);
+          }
+          const path = isoArcPath(from, to, { lift: style.lift, bend: style.bend });
+          return (
+            <g key={`${arrow.from}-${arrow.to ?? 'null'}-${arrow.kind ?? 'next'}`}>
+              <path
+                d={path}
+                className={`iso-curve-path curve-${style.tone}`}
+                strokeWidth={style.width}
+                strokeDasharray={style.dashed ? '6 5' : undefined}
+                fill="none"
+                markerEnd={`url(#arrow-${style.tone})`}
+              />
+              {arrow.to === null ? (
+                <text
+                  x={to.x + 10}
+                  y={to.y + 16}
+                  className={`curve-label curve-${style.tone}`}
+                  textAnchor="start"
+                >
+                  {t.stage.nullLabel}
+                </text>
+              ) : null}
+            </g>
+          );
+        })}
 
-          {/* 指针标签 */}
-          {pointers.map((pointer) =>
-            pointer ? (
-              <g key={pointer.label}>
-                <line
-                  className={`pointer-stem stem-${pointer.tone ?? 'info'}`}
-                  x1={pointer.x}
-                  y1={pointer.stemTop}
-                  x2={pointer.x}
-                  y2={pointer.stemBottom}
-                />
-                <IsoChip x={pointer.x} y={pointer.y} label={pointer.label} tone={pointer.tone ?? 'info'} />
-              </g>
-            ) : null,
-          )}
-        </g>
-      </svg>
-      <StageTop
-        left={
-          <StageBadge tone="info">
-            {headNode
-              ? `head → ${formatHexAddress(parseHexAddress(headNode.address))}`
-              : t.stage.sceneMemory}
-          </StageBadge>
-        }
-        right={
-          <>
-            <StageBadge tone="muted">{`${t.stage.nodes} = ${state.nodes.length}`}</StageBadge>
-            <StageBadge tone="accent">{t.stage.insertO1}</StageBadge>
-          </>
-        }
-      />
-      <StageCaption text={pickText(state.caption, lang)} />
-    </>
+        {/* 指针浮标（key = label，随节点平滑滑行） */}
+        {pointers.map((pointer) =>
+          pointer ? (
+            <IsoPointer
+              key={pointer.label}
+              x={pointer.x}
+              y={pointer.y}
+              label={pointer.label}
+              tone={pointer.tone ?? 'info'}
+              stack={pointer.stack}
+            />
+          ) : null,
+        )}
+      </g>
+    </svg>
   );
 }
 

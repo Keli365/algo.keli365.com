@@ -465,8 +465,10 @@ describe('content invariants for reviewed fixes', () => {
     const lesson = chapter04.lessons[2];
     expect(lesson.code.cpp[0]).toContain('void merge(');
     expect(lesson.code.cpp[14]).toContain('int mid = l + (r - l) / 2;');
-    expect(lesson.steps.map((step) => step.code.cpp)).toEqual([13, 15, 15, 5, 18, 5, 18, 10]);
-    expect(lesson.steps.map((step) => step.code.py)).toEqual([1, 4, 4, 13, 7, 13, 7, 19]);
+    // 12 步：拆分 3 步 → 左右半段合并 2 步 → 最终双轨合并 6 步（比较 + 逐颗落槽 + 写回）→ 共 12 步
+    expect(lesson.steps).toHaveLength(12);
+    expect(lesson.steps.map((step) => step.code.cpp)).toEqual([13, 15, 15, 18, 18, 4, 6, 6, 5, 5, 9, 10]);
+    expect(lesson.steps.map((step) => step.code.py)).toEqual([1, 4, 4, 7, 7, 12, 16, 16, 14, 14, 18, 19]);
     for (const step of lesson.steps) {
       expect(lesson.code.cpp[step.code.cpp - 1].trim()).not.toMatch(/^[{}]$/);
       expect(lesson.code.py[step.code.py - 1].trim()).not.toMatch(/^[{}]$/);
@@ -478,6 +480,37 @@ describe('content invariants for reviewed fixes', () => {
       [3, 4],
       [5, 5],
     ]);
+  });
+
+  it('animates the final merge pick-by-pick into the tmp tray, ending fully settled', () => {
+    const lesson = chapter04.lessons[2];
+    const scenes = lesson.steps.map((step) => step.scene as SortingSceneState);
+    // 最终合并阶段：s6 摆好空槽 → s7..s11 逐颗落入 tmp → s12 写回主轨道全部归位
+    expect(scenes[5].mergeTray).toEqual([]);
+    expect(scenes[5].mergeTraySize).toBe(6);
+    expect(scenes[5].compare).toEqual([0, 3]);
+    expect(scenes[6].mergeTray?.map((item) => item.value)).toEqual([3]);
+    expect(scenes[6].consumed).toEqual([3]);
+    expect(scenes[6].pickFrom).toBe(3);
+    expect(scenes[7].mergeTray?.map((item) => item.value)).toEqual([3, 9]);
+    expect(scenes[8].mergeTray?.map((item) => item.value)).toEqual([3, 9, 27]);
+    expect(scenes[9].mergeTray?.map((item) => item.value)).toEqual([3, 9, 27, 38, 43]);
+    expect(scenes[10].mergeTray?.map((item) => item.value)).toEqual([3, 9, 27, 38, 43, 82]);
+    expect(scenes[10].consumed).toHaveLength(6);
+    expect(scenes[11].mergeTray).toBeUndefined();
+    expect(scenes[11].values).toEqual([3, 9, 27, 38, 43, 82]);
+    expect(scenes[11].settled).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('shows the exhausted merge half as done and removes its pointer/bridge', () => {
+    const step = chapter04.lessons[2].steps[9];
+    const scene = step.scene as SortingSceneState;
+    expect(scene.compare).toBeNull();
+    expect(scene.pointers).toEqual([{ label: 'j', index: 5, tone: 'warn' }]);
+    expect(step.code).toEqual({ cpp: 5, py: 14 });
+    const i = step.vars.find((item) => item.label === 'i')?.value;
+    expect(pickLangText(i, 'zh')).toBe('3（左半取尽）');
+    expect(pickLangText(i, 'en')).toBe('3 (left done)');
   });
 
   it('highlights comparisons for no-swap bubble steps and key writes for insertion steps', () => {

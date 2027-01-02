@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { allLessons, chapters } from './data/chapters';
 import { getUI } from './data/ui';
 import {
@@ -9,33 +9,25 @@ import {
   type LessonRoute,
 } from './lib/router';
 import {
+  THEME_COLORS,
   readProgress,
   readStoredLang,
   readStoredTheme,
+  resolveInitialTheme,
   writeProgress,
   writeStoredLang,
   writeStoredTheme,
   type Theme,
 } from './lib/storage';
 import type { Lang } from './types/content';
-import { LessonWorkbench, type AdjacentLesson } from './components/LessonWorkbench';
-import { Sidebar } from './components/Sidebar';
+import { CatalogDrawer } from './components/CatalogDrawer';
+import type { AdjacentLesson } from './components/LessonWorkbench';
 import { TopBar } from './components/TopBar';
 
-const DESKTOP_QUERY = '(min-width: 1024px)';
-const MOBILE_QUERY = '(max-width: 1023px)';
-
-function isDesktopViewport(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia(DESKTOP_QUERY).matches;
-}
+const ClawWorkbench = lazy(() => import('./components/ClawWorkbench'));
 
 function readInitialTheme(): Theme {
-  const stored = readStoredTheme();
-  if (stored) return stored;
-  if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    return 'dark';
-  }
-  return 'light';
+  return resolveInitialTheme(readStoredTheme());
 }
 
 function readInitialLang(): Lang {
@@ -52,8 +44,9 @@ export default function App() {
   const [lang, setLang] = useState<Lang>(readInitialLang);
   const [completed, setCompleted] = useState<Set<string>>(readInitialProgress);
   const [hash, setHash] = useState<string>(() => window.location.hash);
-  const [catalogOpen, setCatalogOpen] = useState<boolean>(() => isDesktopViewport());
+  const [catalogOpen, setCatalogOpen] = useState<boolean>(false);
   const mainRef = useRef<HTMLElement>(null);
+  const catalogButtonRef = useRef<HTMLButtonElement>(null);
   const routeHashRef = useRef<string>(window.location.hash);
   const t = getUI(lang);
 
@@ -108,55 +101,53 @@ export default function App() {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [lesson.id]);
 
-  /* ---------------- 主题：显式选择写入 localStorage，否则跟随系统 ---------------- */
+  /* ---------------- 主题：显式选择写入 localStorage，默认深海蓝 ---------------- */
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = theme;
     root.style.colorScheme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'light' ? '#f7f4ee' : '#0b0c0e');
+    if (meta) meta.setAttribute('content', THEME_COLORS[theme]);
   }, [theme]);
 
   useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = (event: MediaQueryListEvent) => {
-      if (!readStoredTheme()) setTheme(event.matches ? 'dark' : 'light');
-    };
-    media.addEventListener('change', handleChange);
-    return () => media.removeEventListener('change', handleChange);
-  }, []);
-
-  useEffect(() => {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-  }, [lang]);
+    document.title = `${lesson.title[lang]} · ${t.brand}`;
+  }, [lang, lesson.title, t.brand]);
 
-  /* ---------------- 响应式目录：桌面可收起侧栏，移动端为抽屉 ---------------- */
-  useEffect(() => {
-    const media = window.matchMedia(DESKTOP_QUERY);
-    const handleChange = (event: MediaQueryListEvent) => setCatalogOpen(event.matches);
-    media.addEventListener('change', handleChange);
-    return () => media.removeEventListener('change', handleChange);
+  /* ---------------- 目录抽屉：M 键 / Esc / 遮罩关闭；关闭后焦点回到目录按钮 ---------------- */
+  const closeCatalog = useCallback(() => {
+    setCatalogOpen(false);
+    catalogButtonRef.current?.focus();
   }, []);
 
   useEffect(() => {
-    const mobile = window.matchMedia(MOBILE_QUERY).matches;
-    const shouldLock = catalogOpen && mobile;
-    if (!shouldLock) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [catalogOpen]);
-
-  useEffect(() => {
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && catalogOpen && window.matchMedia(MOBILE_QUERY).matches) {
-        setCatalogOpen(false);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      // 事件目标不一定是 Element（如 document / window），用 instanceof 而非真值判断防御。
+      const target = event.target;
+      const typing = target instanceof Element && target.closest('input, textarea, select, [contenteditable]');
+      if (event.key === 'Escape' && catalogOpen) {
+        event.preventDefault();
+        closeCatalog();
+        return;
+      }
+      if ((event.key === 'm' || event.key === 'M') && !typing && !event.shiftKey) {
+        event.preventDefault();
+        setCatalogOpen((previous) => !previous);
       }
     };
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [catalogOpen, closeCatalog]);
+
+  useEffect(() => {
+    if (catalogOpen) {
+      document.body.classList.add('is-locked');
+    } else {
+      document.body.classList.remove('is-locked');
+    }
+    return () => document.body.classList.remove('is-locked');
   }, [catalogOpen]);
 
   /* ---------------- 进度与偏好 ---------------- */
@@ -186,14 +177,19 @@ export default function App() {
     });
   }, []);
 
-  const closeCatalogOnMobile = useCallback(() => {
-    if (!isDesktopViewport()) setCatalogOpen(false);
+  /** 抽屉内选课跳转：关闭抽屉并把焦点移到主内容区（tabIndex=-1），避免焦点随 inert 掉落到 body。 */
+  const closeCatalogOnNavigate = useCallback(() => {
+    setCatalogOpen(false);
+    mainRef.current?.focus({ preventScroll: true });
   }, []);
 
   const completedCount = useMemo(
     () => allLessons.filter((item) => completed.has(item.id)).length,
     [completed],
   );
+
+  const activeLabel = lesson.title[lang].split(/[：:]/)[0];
+  const catalogLabel = `${String(lesson.number).padStart(2, '0')}/${allLessons.length} · ${activeLabel}`;
 
   return (
     <div className="app">
@@ -217,39 +213,16 @@ export default function App() {
         theme={theme}
         completedCount={completedCount}
         total={allLessons.length}
-        chapterTitle={chapter.title[lang]}
-        lessonTitle={lesson.title[lang]}
-        catalogOpen={catalogOpen}
+        catalogLabel={catalogLabel}
         onToggleCatalog={() => setCatalogOpen((previous) => !previous)}
         onToggleLang={toggleLang}
         onToggleTheme={toggleTheme}
+        catalogButtonRef={catalogButtonRef}
       />
-
-      <div className={`workspace ${catalogOpen ? 'catalog-open' : ''}`}>
-        <Sidebar
-          chapters={chapters}
-          lang={lang}
-          t={t}
-          currentChapterSlug={chapter.slug}
-          currentLessonIndex={lesson.index}
-          completed={completed}
-          completedCount={completedCount}
-          total={allLessons.length}
-          catalogOpen={catalogOpen}
-          onClose={() => setCatalogOpen(false)}
-          onNavigate={closeCatalogOnMobile}
-        />
-
-        {catalogOpen ? (
-          <div
-            className="catalog-backdrop"
-            aria-hidden="true"
-            onClick={() => setCatalogOpen(false)}
-          />
-        ) : null}
-
-        <main className="workbench" id="main" ref={mainRef} tabIndex={-1}>
-          <LessonWorkbench
+      <main className="workbench-main" id="main" ref={mainRef} tabIndex={-1}>
+        <Suspense fallback={<div role="status">{lesson.title[lang]}</div>}>
+          <ClawWorkbench
+            catalogOpen={catalogOpen}
             key={lesson.id}
             chapter={chapter}
             lesson={lesson}
@@ -259,10 +232,23 @@ export default function App() {
             onComplete={markComplete}
             prev={adjacent.prev}
             next={adjacent.next}
-            onNavigate={closeCatalogOnMobile}
+            onNavigate={closeCatalogOnNavigate}
           />
-        </main>
-      </div>
+        </Suspense>
+      </main>
+      <CatalogDrawer
+        open={catalogOpen}
+        chapters={chapters}
+        lang={lang}
+        t={t}
+        currentChapterSlug={chapter.slug}
+        currentLessonIndex={lesson.index}
+        completed={completed}
+        completedCount={completedCount}
+        total={allLessons.length}
+        onClose={closeCatalog}
+        onNavigate={closeCatalogOnNavigate}
+      />
     </div>
   );
 }

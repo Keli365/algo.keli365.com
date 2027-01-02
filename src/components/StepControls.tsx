@@ -1,13 +1,7 @@
 import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { formatTemplate, type UIStrings } from '../data/ui';
 import { seekIndexFromKey } from '../lib/stepNavigation';
-import {
-  IconChevronLeft,
-  IconChevronRight,
-  IconPause,
-  IconPlay,
-  IconReset,
-} from './Icons';
+import { IconChevronLeft, IconChevronRight, IconPause, IconPlay, IconReset } from './Icons';
 
 export const PLAYBACK_SPEEDS = [0.75, 1, 1.5, 2] as const;
 
@@ -37,6 +31,9 @@ export interface StepControlsProps {
   onSpeedChange: (speed: number) => void;
 }
 
+/**
+ * 底部播放控制：可点击的分段进度条（每一格 = 一步）+ 紧凑走带按钮 + 倍速 + 计数。
+ */
 export function StepControls({
   stepIndex,
   total,
@@ -52,7 +49,6 @@ export function StepControls({
 }: StepControlsProps) {
   const draggingRef = useRef(false);
   const maxIndex = Math.max(0, total - 1);
-  const progress = maxIndex > 0 ? (stepIndex / maxIndex) * 100 : 0;
   const stepText = formatTemplate(t.controls.stepOf, { current: stepIndex + 1, total });
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -77,6 +73,7 @@ export function StepControls({
 
   return (
     <div className="step-controls">
+      <div className="scrubber-row">
       <div
         className="scrubber"
         role="slider"
@@ -97,75 +94,69 @@ export function StepControls({
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
       >
-        <div className="scrubber__rail">
-          <span className="scrubber__fill" style={{ width: `${progress}%` }} />
-        </div>
         {Array.from({ length: total }, (_, index) => {
-          const percent = maxIndex > 0 ? (index / maxIndex) * 100 : 0;
-          const stateClass =
-            index === stepIndex ? 'is-current' : index < stepIndex ? 'is-done' : '';
+          const stateClass = index === stepIndex ? 'is-current' : index < stepIndex ? 'is-done' : '';
           return (
             <button
               key={index}
               type="button"
-              className={`scrubber__dot ${stateClass}`}
-              style={{ left: `${percent}%` }}
+              className={`scrubber__seg ${stateClass}`}
               onClick={(event) => {
                 event.stopPropagation();
                 onSeek(index);
               }}
               aria-label={formatTemplate(t.controls.jumpTo, { n: index + 1 })}
               aria-current={index === stepIndex ? 'step' : undefined}
-            >
-              <span aria-hidden="true" />
-            </button>
+            />
           );
         })}
+      </div>
+      <span className="step-count" aria-live="polite">
+        <b>{stepIndex + 1}</b>/{total}
+      </span>
       </div>
 
       <div className="controls-row">
         <div className="controls-row__transport">
           <button
             type="button"
-            className="btn btn--ghost"
+            className="icon-btn transport-btn"
+            onClick={onReset}
+            disabled={stepIndex === 0}
+            aria-label={t.controls.reset}
+            title={`${t.controls.reset} (R)`}
+          >
+            <IconReset size={16} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn transport-btn"
             onClick={onPrev}
             disabled={stepIndex === 0}
             aria-label={t.controls.prev}
             title={`${t.controls.prev} (←)`}
           >
-            <IconChevronLeft size={17} />
-            <span className="btn__label">{t.controls.prev}</span>
+            <IconChevronLeft size={18} />
           </button>
           <button
             type="button"
-            className="btn btn--primary"
+            className="play-btn"
             onClick={onTogglePlay}
             aria-label={playing ? t.controls.pause : t.controls.play}
             title={`${playing ? t.controls.pause : t.controls.play} (Space)`}
           >
-            {playing ? <IconPause size={17} /> : <IconPlay size={17} />}
-            <span className="btn__label">{playing ? t.controls.pause : t.controls.play}</span>
+            {playing ? <IconPause size={16} /> : <IconPlay size={16} />}
+            <span>{playing ? t.controls.pause : t.controls.play}</span>
           </button>
           <button
             type="button"
-            className="btn btn--ghost"
+            className="icon-btn transport-btn"
             onClick={onNext}
             disabled={stepIndex >= maxIndex}
             aria-label={t.controls.next}
             title={`${t.controls.next} (→)`}
           >
-            <span className="btn__label">{t.controls.next}</span>
-            <IconChevronRight size={17} />
-          </button>
-          <button
-            type="button"
-            className="btn btn--ghost btn--reset"
-            onClick={onReset}
-            aria-label={t.controls.reset}
-            title={`${t.controls.reset} (R)`}
-          >
-            <IconReset size={16} />
-            <span className="btn__label">{t.controls.reset}</span>
+            <IconChevronRight size={18} />
           </button>
         </div>
 
@@ -179,30 +170,13 @@ export function StepControls({
                 onClick={() => onSpeedChange(option)}
                 aria-pressed={speed === option}
                 aria-label={`${option}x`}
+                title={t.controls.speed}
               >
-                {option}x
+                {option}×
               </button>
             ))}
           </div>
-          <span className="step-count" aria-live="polite">
-            {stepText}
-          </span>
         </div>
-      </div>
-
-      <div className="key-hints" aria-hidden="true">
-        <span>
-          <kbd>←</kbd> {t.controls.prev}
-        </span>
-        <span>
-          <kbd>→</kbd> {t.controls.next}
-        </span>
-        <span>
-          <kbd>Space</kbd> {t.controls.play} / {t.controls.pause}
-        </span>
-        <span>
-          <kbd>R</kbd> {t.controls.reset}
-        </span>
       </div>
     </div>
   );

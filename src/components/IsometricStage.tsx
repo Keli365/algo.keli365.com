@@ -8,23 +8,33 @@ import type {
   StackQueueSceneState,
   WorkloadSceneState,
 } from '../types/scene';
-import { ComplexityScene } from './scenes/ComplexityScene';
-import { MemoryScene } from './scenes/MemoryScene';
-import { SortingScene } from './scenes/SortingScene';
-import { StackQueueScene } from './scenes/StackQueueScene';
+import { complexityStageMeta, ComplexityScene, type StageMeta } from './scenes/ComplexityScene';
+import { memoryStageMeta, MemoryScene } from './scenes/MemoryScene';
+import { sortingStageMeta, SortingScene } from './scenes/SortingScene';
+import { stackQueueStageMeta, StackQueueScene } from './scenes/StackQueueScene';
 
 export interface IsometricStageProps {
   lesson: Lesson;
   step: LessonStep;
   stepIndex: number;
   lang: Lang;
-  /** 拖动滑块后的实时 n，供 StateInspector 同步显示。 */
+  /** 右上角单行上下文提示（由 LessonWorkbench 通过 stageMeta 计算）。 */
+  note: string | null;
+  /** 拖动滑块后的实时 n，供左栏状态微格同步显示。 */
   onNChange?: (n: number | null) => void;
 }
 
-export { workloadOps } from '../lib/complexityInspector';
+/** 统一计算舞台元信息：说明文字（进左栏）与右上角提示。 */
+export function stageMeta(lesson: Lesson, step: LessonStep, lang: Lang, n: number): StageMeta {
+  if (lesson.sceneKind === 'complexity') {
+    return complexityStageMeta(step.scene as ComplexitySceneState, lang, n);
+  }
+  if (lesson.sceneKind === 'memory') return memoryStageMeta(step.scene as MemorySceneState, lang);
+  if (lesson.sceneKind === 'stackQueue') return stackQueueStageMeta(step.scene as StackQueueSceneState, lang);
+  return sortingStageMeta(step.scene as SortingSceneState, lang);
+}
 
-export function IsometricStage({ lesson, step, stepIndex, lang, onNChange }: IsometricStageProps) {
+export function IsometricStage({ lesson, step, stepIndex, lang, note, onNChange }: IsometricStageProps) {
   const t = getUI(lang);
   const workload =
     lesson.sceneKind === 'complexity' && step.scene.mode === 'workload'
@@ -32,27 +42,27 @@ export function IsometricStage({ lesson, step, stepIndex, lang, onNChange }: Iso
       : null;
 
   // 工作量模式的交互式 n 滑动条：每一步先回到课程内置的 n，用户可随时拖动探索。
-  const [nOverride, setNOverride] = useState<number | null>(null);
+  // 切步瞬间立刻作废旧覆盖值（渲染期同步重置，不靠 effect 晚一帧）；
+  // 因此离开某一步后再回到旧步，旧的 n 也不会“复活”。
+  const nKey = `${lesson.id}:${stepIndex}`;
+  const [nOverride, setNOverride] = useState<{ key: string; value: number } | null>(null);
+  if (nOverride && nOverride.key !== nKey) setNOverride(null);
+  const overrideN = nOverride && nOverride.key === nKey ? nOverride.value : null;
   useEffect(() => {
-    setNOverride(null);
-  }, [lesson.id, stepIndex]);
-  useEffect(() => {
-    onNChange?.(workload ? (nOverride ?? workload.n) : null);
-  }, [workload, nOverride, onNChange]);
+    onNChange?.(workload ? overrideN ?? workload.n : null);
+  }, [workload, overrideN, onNChange]);
 
-  const effectiveN = workload ? (nOverride ?? workload.n) : 16;
+  const effectiveN = workload ? overrideN ?? workload.n : 16;
 
   let sceneNode: ReactNode = null;
   if (lesson.sceneKind === 'complexity') {
-    sceneNode = (
-      <ComplexityScene state={step.scene as ComplexitySceneState} lang={lang} n={effectiveN} />
-    );
+    sceneNode = <ComplexityScene state={step.scene as ComplexitySceneState} lang={lang} n={effectiveN} />;
   } else if (lesson.sceneKind === 'memory') {
     sceneNode = <MemoryScene state={step.scene as MemorySceneState} lang={lang} />;
   } else if (lesson.sceneKind === 'stackQueue') {
     sceneNode = <StackQueueScene state={step.scene as StackQueueSceneState} lang={lang} />;
   } else {
-    sceneNode = <SortingScene state={step.scene as SortingSceneState} lang={lang} />;
+    sceneNode = <SortingScene state={step.scene as SortingSceneState} lang={lang} stepIndex={stepIndex} />;
   }
 
   const sceneTitle = {
@@ -63,35 +73,27 @@ export function IsometricStage({ lesson, step, stepIndex, lang, onNChange }: Iso
   }[lesson.sceneKind];
 
   return (
-    <section className="panel stage-card" aria-label={t.stage.title}>
-      <header className="stage-toolbar">
-        <div className="stage-toolbar__title">
-          <span className="stage-eyebrow">
-            <span className="live-dot" aria-hidden="true" />
-            {t.stage.eyebrow}
-          </span>
-          <span className="stage-title">
-            {t.stage.title} <span className="stage-title__sep">/</span> {sceneTitle}
-          </span>
-        </div>
-        {workload ? (
-          <label className="n-control" title={t.stage.nHint}>
-            <span className="n-control__label">{t.stage.nLabel}</span>
-            <input
-              type="range"
-              className="n-control__range"
-              min={2}
-              max={32}
-              step={1}
-              value={effectiveN}
-              onChange={(event) => setNOverride(Number(event.target.value))}
-              aria-label={t.stage.nLabel}
-            />
-            <output className="n-control__value">n = {effectiveN}</output>
-          </label>
-        ) : null}
-      </header>
-      <div className="stage-canvas">{sceneNode}</div>
+    <section className="stage" aria-label={`${t.stage.title} · ${sceneTitle}`} aria-live="off">
+      <div className="stage-canvas" key={lesson.id}>
+        {sceneNode}
+      </div>
+      {note ? <p className="stage-note">{note}</p> : null}
+      {workload ? (
+        <label className="stage-slider" title={t.stage.nHint}>
+          <span className="stage-slider__label">{t.stage.nLabel}</span>
+          <input
+            type="range"
+            className="stage-slider__range"
+            min={2}
+            max={32}
+            step={1}
+            value={effectiveN}
+            onChange={(event) => setNOverride({ key: nKey, value: Number(event.target.value) })}
+            aria-label={t.stage.nLabel}
+          />
+          <output className="stage-slider__value">n = {effectiveN}</output>
+        </label>
+      ) : null}
     </section>
   );
 }

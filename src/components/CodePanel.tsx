@@ -1,21 +1,39 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { UIStrings } from '../data/ui';
 import { tokenizeCodeLine } from '../lib/highlight';
-import { readStoredCodeLang, writeStoredCodeLang, type CodeLang } from '../lib/storage';
+import { prefersReducedMotion, readStoredCodeLang, writeStoredCodeLang, type CodeLang } from '../lib/storage';
 import type { CodeSnippets, Lang, LessonStep } from '../types/content';
-import { IconCode } from './Icons';
 
 export interface CodePanelProps {
   code: CodeSnippets;
-  step: LessonStep;
+  step: Pick<LessonStep, 'code'>;
+  filename?: string;
+  action?: ReactNode;
   lang: Lang;
   t: UIStrings;
 }
 
-export function CodePanel({ code, step, lang, t }: CodePanelProps) {
+/**
+ * 代码视图：高亮行与当前步骤精确同步，并自动平滑滚入视野；C++ / Python 切换持久化。
+ */
+export function CodePanel({ code, step, lang, t, filename, action }: CodePanelProps) {
   const [codeLang, setCodeLang] = useState<CodeLang>(() => readStoredCodeLang() ?? 'cpp');
+  const bodyRef = useRef<HTMLDivElement>(null);
   const lines = code[codeLang];
   const activeLine = step.code[codeLang];
+  const langName = codeLang === 'cpp' ? t.code.cpp : t.code.py;
+
+  // 当前行变化 → 在代码容器内滚入视野（不触动页面滚动）。
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const target = body.querySelector<HTMLElement>(`[data-line="${activeLine}"]`);
+    if (!target) return;
+    if (filename && target.offsetTop >= body.scrollTop + 12 &&
+        target.offsetTop + target.offsetHeight <= body.scrollTop + body.clientHeight - 12) return;
+    const top = target.offsetTop - body.clientHeight / 2 + target.offsetHeight / 2;
+    body.scrollTo({ top: Math.max(0, top), behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
+  }, [activeLine, codeLang, filename]);
 
   const chooseLanguage = (next: CodeLang) => {
     setCodeLang(next);
@@ -23,44 +41,36 @@ export function CodePanel({ code, step, lang, t }: CodePanelProps) {
   };
 
   return (
-    <section className="panel code-panel" aria-label={t.code.title}>
-      <header className="panel-head code-panel__head">
-        <div className="panel-head__title">
-          <span className="panel-icon" aria-hidden="true">
-            <IconCode size={18} />
-          </span>
-          <div>
-            <p className="eyebrow">{t.code.eyebrow}</p>
-            <h2 className="panel-title">{t.code.title}</h2>
-          </div>
-        </div>
-        <div className="code-panel__tools">
+    <section className="code-panel" aria-label={t.code.title} role={filename ? "region" : "tabpanel"} id="panel-code" aria-labelledby={filename ? undefined : "tab-code"}>
+      <header className="code-panel__head">
+        {filename ? <>
+          <span className="claw-dots" aria-hidden="true"><i /><i /><i /></span>
+          <strong className="claw-file">{filename}.{codeLang}</strong>
+        </> : <>
           <span className="line-badge" aria-live="polite">
-            {t.code.currentLine} L{activeLine}
+            {t.code.currentLine} <b>L{activeLine}</b>
           </span>
-          <div className="segmented" role="group" aria-label={t.code.toggle}>
-            <button
-              type="button"
-              className={codeLang === 'cpp' ? 'is-active' : ''}
-              aria-pressed={codeLang === 'cpp'}
-              onClick={() => chooseLanguage('cpp')}
-            >
-              {t.code.cpp}
-            </button>
-            <button
-              type="button"
-              className={codeLang === 'py' ? 'is-active' : ''}
-              aria-pressed={codeLang === 'py'}
-              onClick={() => chooseLanguage('py')}
-            >
-              {t.code.py}
-            </button>
-          </div>
+          <span className="code-panel__langname">{codeLang === 'cpp' ? 'C++17' : 'Python 3'}</span>
+        </>}
+        <div className="segmented segmented--sm code-lang" role="group" aria-label={t.code.toggle}>
+          <button type="button" className={`segmented__btn ${codeLang === 'cpp' ? 'is-active' : ''}`} aria-pressed={codeLang === 'cpp'} onClick={() => chooseLanguage('cpp')}>
+            {t.code.cpp}
+          </button>
+          <button type="button" className={`segmented__btn ${codeLang === 'py' ? 'is-active' : ''}`} aria-pressed={codeLang === 'py'} onClick={() => chooseLanguage('py')}>
+            {t.code.py}
+          </button>
         </div>
+        {action}
       </header>
 
-      <div className="code-body" tabIndex={0} role="region" aria-label={`${t.code.title} · ${codeLang === 'cpp' ? t.code.cpp : t.code.py}`}>
-        <pre className="code-pre">
+      <div
+        className="code-body"
+        ref={bodyRef}
+        tabIndex={0}
+        role="region"
+        aria-label={`${t.code.title} · ${langName}`}
+      >
+        <pre className="code-pre" style={filename ? { '--code-rows': lines.length } as CSSProperties : undefined}>
           <code>
             {lines.map((line, index) => {
               const lineNumber = index + 1;
@@ -76,20 +86,17 @@ export function CodePanel({ code, step, lang, t }: CodePanelProps) {
                     {lineNumber}
                   </span>
                   <span className="code-line__text">
-                    {tokens.length === 0 ? (
-                      '\u00A0'
-                    ) : (
-                      tokens.map((token, tokenIndex) =>
-                        token.cls === 'plain' ? (
-                          <span key={tokenIndex}>{token.text}</span>
-                        ) : (
-                          <span key={tokenIndex} className={`tok-${token.cls}`}>
-                            {token.text}
-                          </span>
-                        ),
-                      )
-                    )}
-                    {active ? <span className="code-line__cursor" aria-hidden="true" /> : null}
+                    {tokens.length === 0
+                      ? '\u00A0'
+                      : tokens.map((token, tokenIndex) =>
+                          token.cls === 'plain' ? (
+                            <span key={tokenIndex}>{token.text}</span>
+                          ) : (
+                            <span key={tokenIndex} className={`tok-${token.cls}`}>
+                              {token.text}
+                            </span>
+                          ),
+                        )}
                   </span>
                 </span>
               );
@@ -97,10 +104,9 @@ export function CodePanel({ code, step, lang, t }: CodePanelProps) {
           </code>
         </pre>
       </div>
-      <footer className="code-panel__foot">
-        <span>{lang === 'zh' ? `高亮行随步骤自动同步 · 第 ${activeLine} 行` : `Highlight follows the current step · line ${activeLine}`}</span>
-        <span className="code-panel__lang">{codeLang === 'cpp' ? 'C++17' : 'Python 3'}</span>
-      </footer>
+      {!filename && <p className="code-panel__foot">
+        {lang === 'zh' ? `高亮行随步骤自动同步 · 第 ${activeLine} 行` : `Highlight follows the current step · line ${activeLine}`}
+      </p>}
     </section>
   );
 }

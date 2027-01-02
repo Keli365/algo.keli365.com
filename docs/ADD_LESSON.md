@@ -1,10 +1,19 @@
-# 二次开发指南：新增课程与扩展等距场景
+# 二次开发指南：新增机械爪课程
 
-本站点把「课程内容数据」和「等距渲染引擎」彻底解耦。新增一节课通常只需写数据，不必改组件；只有引入全新的视觉隐喻时才需要新增场景渲染器。
+16 节互动课统一使用 `ClawWorkbench`。新增课时需要同时提供章节数据和机械爪脚本。章节文件中的 `code`、`steps` 仍供教案与原有测试使用，页面实际播放的完整程序和逐帧快照由 `buildScript(lesson.id)` 提供。
+
+## 机械爪接入清单
+
+1. 按下文补齐课程数据、题目和中英文文案。在 `src/engine/claw/index.ts` 注册相同的课时 ID，扩展相应的 ID 类型。
+2. 基础课程参照 `complexity.ts`、`memory.ts`、`stacks.ts`、`queues.ts`，用 `LabDirector` 生成快照。排序课沿用 `timeline.ts` 的 `Director`。两者共用播放时长和游标。
+3. 为两种程序的语句添加同名行首锚点，例如 `read|  int value = a[i];` 和 `read|value = a[i]`。`anchoredProgram` 会去掉前缀，分别计算行号并拒绝重复或缺失的锚点。
+4. 用 `transfer` 表示夹取、抬升、横移、放下和松开。复制时指定 `copy: true`。在 `onLift` 或 `onDrop` 同步指针与计数，保持落下帧仍由爪持有载荷，松开帧才写入目的槽。
+5. 新布局在 `src/components/labCanvas.ts` 定义槽位坐标和标注，复用 `clawCanvas.ts` 的绘制工具。下文的等距场景保留作原教案参考，页面没有旧版视图回退。
+6. 在 `tests/clawLessons.test.ts` 或 `tests/clawEngine.test.ts` 补齐帧数、终态和算法不变量。运行 `pnpm run check`，实跑两种语言并在双主题、双语及窄屏下检查代码和画布。
 
 ---
 
-## 一、新增一节课（推荐路径）
+## 一、补齐章节数据
 
 ### 1. 在对应章节文件里追加 `Lesson`
 
@@ -65,7 +74,7 @@ pnpm run build
 
 ---
 
-## 三、扩展自定义等距场景渲染器
+## 三、旧版等距场景渲染器参考（仅用于维护原教案）
 
 如果现有 4 套渲染器无法表达新的视觉隐喻：
 

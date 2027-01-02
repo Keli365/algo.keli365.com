@@ -1,239 +1,138 @@
-/* ==========================================================================
-   Algo Lab · Isometric Stage
-   ========================================================================== */
+/* ====================================================================
+   纯净舞台 + 高光等距六面体 + 弹簧指针 + 弧线
+   ==================================================================== */
 
-.stage-card {
-  padding: 10px;
-  overflow: hidden;
-  border-radius: var(--radius-xl);
-}
-
-.stage-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 18px;
-  flex-wrap: wrap;
-  padding: 4px 8px 12px;
-}
-
-.stage-toolbar__title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.stage-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  color: var(--accent-text);
-  white-space: nowrap;
-}
-
-.live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-  animation: livePulse 2.2s ease-in-out infinite;
-}
-
-.stage-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-muted);
-}
-
-.stage-title__sep {
-  opacity: 0.4;
-  margin: 0 2px;
-}
-
-.n-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 5px 11px 5px 13px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background: var(--surface-alt);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
-
-.n-control__range {
-  width: 136px;
-  height: 20px;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-
-.n-control__value {
-  min-width: 46px;
-  text-align: right;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
+.stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
 }
 
 .stage-canvas {
-  position: relative;
-  overflow: hidden;
-  border-radius: 16px;
-  border: 1px solid var(--stage-border);
-  background-color: var(--stage-bg-b);
-  background-image:
-    radial-gradient(circle at 50% 44%, var(--stage-glow), transparent 58%),
-    radial-gradient(circle at 1px 1px, var(--stage-dot) 1px, transparent 0),
-    linear-gradient(160deg, var(--stage-bg-a), var(--stage-bg-b));
-  background-size:
-    auto,
-    22px 22px,
-    auto;
+  width: 100%;
+  height: 100%;
 }
 
 .iso-svg {
-  display: block;
   width: 100%;
-  height: auto;
-  overflow: visible;
+  height: 100%;
 }
 
-/* ---------------- Overlays ---------------- */
-
-.stage-top {
+/* 右上角单行上下文提示：无边框、无底色、极轻 */
+.stage-note {
   position: absolute;
-  top: 12px;
-  left: 14px;
-  right: 14px;
+  top: 14px;
+  right: 18px;
   z-index: 2;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  pointer-events: none;
-}
-
-.stage-top__group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-width: 68%;
-}
-
-.stage-top__group:last-child {
-  justify-content: flex-end;
-  max-width: 58%;
-}
-
-.stage-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background: var(--badge-bg);
-  color: var(--ink-muted);
+  max-width: 60%;
+  color: var(--ink-3);
   font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.35;
-  letter-spacing: 0.01em;
+  font-size: var(--font-sm);
+  line-height: 1.4;
+  text-align: right;
+  opacity: 0.9;
   white-space: nowrap;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: fade-rise 240ms var(--ease-out);
 }
 
-.stage-badge--accent {
-  color: var(--accent-text);
-  background: var(--accent-soft);
-  border-color: transparent;
-}
-
-.stage-badge--info {
-  color: var(--info-text);
-  background: var(--info-soft);
-  border-color: transparent;
-}
-
-.stage-badge--ok {
-  color: var(--ok-text);
-  background: var(--ok-soft);
-  border-color: transparent;
-}
-
-.stage-badge--warn {
-  color: var(--warn-text);
-  background: var(--warn-soft);
-  border-color: transparent;
-}
-
-.stage-badge--ink {
-  color: var(--ink);
-  background: var(--badge-bg);
-  border-color: var(--border);
-}
-
-.stage-caption {
+/* 工作量模式：唯一的玻璃微控件条（n 滑块） */
+.stage-slider {
   position: absolute;
-  left: 14px;
-  bottom: 12px;
+  left: 50%;
+  bottom: 18px;
   z-index: 2;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  max-width: calc(100% - 28px);
-  padding: 7px 13px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: var(--caption-bg);
-  color: var(--ink);
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.45;
-  box-shadow: var(--shadow-sm);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  pointer-events: none;
+  gap: 10px;
+  padding: 7px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-soft);
+  transform: translateX(-50%);
+  cursor: pointer;
 }
 
-.stage-caption__dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
+.stage-slider__label {
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--font-sm);
+  white-space: nowrap;
+}
+
+.stage-slider__range {
+  width: 160px;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.stage-slider__range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 30%, var(--ring-track)));
+}
+
+.stage-slider__range::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 30%, var(--ring-track)));
+}
+
+.stage-slider__range::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5.5px;
+  border: 2px solid var(--surface);
   border-radius: 50%;
   background: var(--accent);
+  box-shadow: var(--shadow-control);
+  transition: transform var(--dur-fast) var(--ease-spring);
 }
 
-/* ---------------- Iso blocks & tones ---------------- */
-
-.iso-block {
-  transition: opacity 0.35s ease;
+.stage-slider__range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: var(--shadow-control);
 }
 
+.stage-slider__range:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+.stage-slider__value {
+  min-width: 5ch;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------
+   等距六面体
+   -------------------------------------------------------------------- */
 .iso-face {
   stroke: var(--face-stroke);
-  stroke-width: 0.75;
+  stroke-width: 1.15;
   stroke-linejoin: round;
   transition:
-    fill 0.35s ease,
-    stroke 0.35s ease;
-}
-
-.iso-shadow {
-  fill: var(--shadow-fill);
+    fill 260ms var(--ease-out),
+    stroke 260ms var(--ease-out),
+    opacity 260ms var(--ease-out);
 }
 
 .iso-top {
@@ -248,370 +147,617 @@
   fill: var(--tone-right);
 }
 
+.iso-shade {
+  pointer-events: none;
+  opacity: var(--shade-strength);
+}
+
+.iso-shade--top { fill: url(#iso-shade-top); }
+
+.iso-ridge {
+  fill: none;
+  stroke: var(--ridge);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.iso-ridge--front {
+  stroke: var(--ridge-front);
+}
+
+.iso-shadow {
+  fill: var(--shadow-fill);
+  transition: opacity 200ms var(--ease-out);
+}
+
+.iso-label {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  pointer-events: none;
+}
+
 .iso-top-label {
   fill: var(--tone-label);
-  font-family: var(--font-mono);
   font-size: 15px;
   font-weight: 700;
-  letter-spacing: -0.01em;
-  pointer-events: none;
-  user-select: none;
-  transition: fill 0.35s ease;
+  transition: fill 260ms var(--ease-out);
+}
+
+/* 等距顶面刻字：数字像真实雕刻在陶瓷积木顶面上 */
+.iso-top-label--projected {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
 }
 
 .iso-top-label--sm {
-  font-size: 12.5px;
-  letter-spacing: 0;
+  font-size: 12px;
 }
 
 .iso-front-label {
-  fill: var(--ink-muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  pointer-events: none;
-  user-select: none;
-  transition: fill 0.35s ease;
+  fill: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.iso-front-label.is-on {
+  fill: var(--ink);
+  font-weight: 700;
 }
 
 .iso-addr {
-  font-size: 10.5px;
-  letter-spacing: 0.01em;
+  font-size: 11px;
+  fill: var(--ink-muted);
 }
 
-.iso-block.is-ghost .iso-face {
-  fill: var(--ghost-fill);
+/* 幽灵占位块：虚线描边 + 半透明填充 */
+.is-ghost .iso-face {
+  fill: color-mix(in srgb, var(--tone-top) 18%, transparent);
   stroke: var(--tone-left);
   stroke-width: 1.2;
-  stroke-dasharray: 5 4;
+  stroke-dasharray: 4 3;
 }
 
-.iso-block.is-ghost .iso-top-label {
-  fill: var(--ink-muted);
+.is-ghost .iso-top-label {
+  fill: var(--tone-text);
 }
 
-.iso-block.is-ghost.tone-accent .iso-top-label {
-  fill: var(--accent-text);
+/* 激活焦点块：干净墨线加粗，不使用任何模糊荧光 */
+.is-glow .iso-face {
+  stroke: color-mix(in srgb, var(--tone-left) 55%, var(--face-stroke));
+  stroke-width: 1.5;
 }
 
-.iso-block.is-ghost.tone-warn .iso-top-label {
-  fill: var(--warn-text);
+.is-settled .iso-top-label {
+  fill: var(--tone-ok-label);
 }
 
-.iso-block.is-ghost.tone-info .iso-top-label {
-  fill: var(--info-text);
+/* 悬停呼吸微浮：极温和的 ±2.5px 浮动 */
+@keyframes tile-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
 }
 
-.tone-base {
-  --tone-top: var(--tone-base-top);
-  --tone-left: var(--tone-base-left);
-  --tone-right: var(--tone-base-right);
-  --tone-label: var(--tone-base-label);
+.iso-block.is-bobbing {
+  animation: tile-bob 1.7s ease-in-out infinite;
 }
 
-.tone-accent {
-  --tone-top: var(--tone-accent-top);
-  --tone-left: var(--tone-accent-left);
-  --tone-right: var(--tone-accent-right);
-  --tone-label: var(--tone-accent-label);
+/* --------------------------------------------------------------------
+   胶囊 / 指针浮标
+   -------------------------------------------------------------------- */
+.iso-chip-shadow {
+  fill: var(--chip-shadow);
+  opacity: 0.75;
+  pointer-events: none;
 }
-
-.tone-info {
-  --tone-top: var(--tone-info-top);
-  --tone-left: var(--tone-info-left);
-  --tone-right: var(--tone-info-right);
-  --tone-label: var(--tone-info-label);
-}
-
-.tone-ok {
-  --tone-top: var(--tone-ok-top);
-  --tone-left: var(--tone-ok-left);
-  --tone-right: var(--tone-ok-right);
-  --tone-label: var(--tone-ok-label);
-}
-
-.tone-warn {
-  --tone-top: var(--tone-warn-top);
-  --tone-left: var(--tone-warn-left);
-  --tone-right: var(--tone-warn-right);
-  --tone-label: var(--tone-warn-label);
-}
-
-.tone-muted {
-  --tone-top: var(--tone-muted-top);
-  --tone-left: var(--tone-muted-left);
-  --tone-right: var(--tone-muted-right);
-  --tone-label: var(--tone-muted-label);
-}
-
-.tone-ink {
-  --tone-top: var(--tone-ink-top);
-  --tone-left: var(--tone-ink-left);
-  --tone-right: var(--tone-ink-right);
-  --tone-label: var(--tone-ink-label);
-}
-
-.tone-accent .iso-front-label {
-  fill: var(--accent-text);
-}
-
-.tone-info .iso-front-label {
-  fill: var(--info-text);
-}
-
-.tone-ok .iso-front-label {
-  fill: var(--ok-text);
-}
-
-.tone-warn .iso-front-label {
-  fill: var(--warn-text);
-}
-
-.tone-ink .iso-front-label,
-.tone-muted .iso-front-label,
-.tone-base .iso-front-label {
-  fill: var(--ink-muted);
-}
-
-/* ---------------- Chips / pointers / curves ---------------- */
 
 .iso-chip-bg {
-  fill: var(--surface);
-  stroke: var(--chip-color);
-  stroke-width: 1.25;
-  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.14));
+  fill: var(--chip-bg);
+  stroke: var(--chip-stroke);
+  stroke-width: 1;
 }
 
+.chip-tone-accent .iso-chip-bg,
+.pointer-tone-accent .iso-chip-bg { stroke: color-mix(in srgb, var(--accent) 55%, transparent); }
+.chip-tone-info .iso-chip-bg,
+.pointer-tone-info .iso-chip-bg { stroke: color-mix(in srgb, var(--info) 55%, transparent); }
+.chip-tone-ok .iso-chip-bg,
+.pointer-tone-ok .iso-chip-bg { stroke: color-mix(in srgb, var(--ok) 55%, transparent); }
+.chip-tone-warn .iso-chip-bg,
+.pointer-tone-warn .iso-chip-bg { stroke: color-mix(in srgb, var(--warn) 55%, transparent); }
+
 .iso-chip-text {
-  fill: var(--chip-color);
+  fill: var(--tone-text, var(--chip-text));
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.01em;
-  pointer-events: none;
   user-select: none;
 }
 
-.chip-tone-accent {
-  --chip-color: var(--accent-text);
+.iso-pointer-halo {
+  fill: var(--tone-text);
+  opacity: 0.18;
 }
 
-.chip-tone-info {
-  --chip-color: var(--info-text);
+.iso-pointer-dot {
+  fill: var(--tone-text);
 }
 
-.chip-tone-ok {
-  --chip-color: var(--ok-text);
-}
-
-.chip-tone-warn {
-  --chip-color: var(--warn-text);
-}
-
-.chip-tone-muted {
-  --chip-color: var(--ink-muted);
-}
-
-.chip-tone-ink {
-  --chip-color: var(--ink);
-}
-
-.pointer-stem {
-  fill: none;
-  stroke-width: 1.5;
+.iso-pointer-stem {
+  stroke: var(--tone-text);
+  stroke-width: 1;
+  stroke-opacity: 0.45;
   stroke-linecap: round;
-  opacity: 0.82;
 }
 
-.stem-accent {
-  stroke: var(--accent);
-}
-
-.stem-info {
-  stroke: var(--info);
-}
-
-.stem-ok {
-  stroke: var(--ok);
-}
-
-.stem-warn {
-  stroke: var(--warn);
-}
-
-.stem-muted {
-  stroke: var(--ink-muted);
-}
-
-.stem-ink {
-  stroke: var(--ink);
-}
-
+/* --------------------------------------------------------------------
+   弧线（其它等距场景沿用）与曲线文字
+   -------------------------------------------------------------------- */
 .iso-curve-path {
+  fill: none;
   stroke-linecap: round;
-  stroke-linejoin: round;
-  transition:
-    stroke 0.3s ease,
-    opacity 0.3s ease;
-}
-
-.curve-accent {
-  stroke: var(--accent);
 }
 
 .curve-info {
-  stroke: var(--info);
-}
-
-.curve-ok {
-  stroke: var(--ok);
+  stroke: var(--text-info);
+  stroke-width: 2;
 }
 
 .curve-warn {
-  stroke: var(--warn);
+  stroke: var(--text-warn);
+  stroke-width: 2.4;
+}
+
+.curve-accent {
+  stroke: var(--text-accent);
 }
 
 .curve-muted {
-  stroke: var(--ink-muted);
+  stroke: var(--ink-3);
 }
 
-.curve-ink {
-  stroke: var(--ink);
+.iso-curve-flow {
+  stroke-dasharray: 6 5;
+  animation: dash-flow-mono 0.8s linear infinite;
 }
 
-.curve-label {
-  fill: var(--ink-muted);
-  stroke: none !important;
+@keyframes dash-flow-mono {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+
+/* ====================================================================
+   2D 排序教学白板（SortingScene · 纯平面坐标）
+   ==================================================================== */
+
+/* ---------------- 卡片：水平正放圆角方格 ---------------- */
+.sort-card-shadow {
+  fill: var(--sort-shadow);
+}
+
+.sort-card-enter.is-entering {
+  animation: sort-card-in 420ms var(--ease-out) both;
+  animation-delay: calc(var(--sort-i, 0) * 45ms);
+}
+
+@keyframes sort-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sort-card--idle {
+  --card-bg: var(--sort-card-bg);
+  --card-border: var(--sort-card-border);
+  --card-ink: var(--sort-card-ink);
+}
+
+.sort-card--compare {
+  --card-bg: var(--sort-compare-bg);
+  --card-border: var(--sort-compare-border);
+  --card-ink: var(--sort-compare-ink);
+}
+
+.sort-card--swap {
+  --card-bg: var(--sort-swap-bg);
+  --card-border: var(--sort-swap-border);
+  --card-ink: var(--sort-swap-ink);
+}
+
+.sort-card--pivot {
+  --card-bg: var(--sort-pivot-bg);
+  --card-border: var(--sort-pivot-border);
+  --card-ink: var(--sort-pivot-ink);
+}
+
+.sort-card--settled {
+  --card-bg: var(--sort-settled-bg);
+  --card-border: var(--sort-settled-border);
+  --card-ink: var(--sort-settled-ink);
+}
+
+.sort-card--ordered {
+  --card-bg: var(--sort-card-bg);
+  --card-border: var(--sort-ordered-border);
+  --card-ink: var(--sort-card-ink);
+}
+
+.sort-card--key {
+  --card-bg: var(--sort-key-bg);
+  --card-border: var(--sort-key-border);
+  --card-ink: var(--sort-key-ink);
+}
+
+.sort-card--tray {
+  --card-bg: var(--sort-tray-bg);
+  --card-border: var(--sort-tray-border);
+  --card-ink: var(--sort-card-ink);
+}
+
+.sort-card--tray.is-active {
+  --card-bg: var(--sort-tray-active-bg);
+  --card-border: var(--sort-tray-active-border);
+  --card-ink: var(--sort-tray-active-ink);
+}
+
+.sort-card--hole {
+  --card-bg: var(--sort-hole-bg);
+  --card-border: var(--sort-hole-border);
+  --card-ink: var(--sort-hole-ink);
+}
+
+.sort-card--consumed,
+.sort-card--tray-empty {
+  --card-bg: var(--sort-ghost-bg);
+  --card-border: var(--sort-ghost-border);
+  --card-ink: var(--sort-ghost-ink);
+}
+
+.sort-card-box {
+  fill: var(--card-bg);
+  stroke: var(--card-border);
+  stroke-width: 1.5;
+  transition:
+    fill 220ms var(--ease-out),
+    stroke 220ms var(--ease-out);
+}
+
+.sort-card--compare .sort-card-box,
+.sort-card--swap .sort-card-box,
+.sort-card--pivot .sort-card-box,
+.sort-card--key .sort-card-box,
+.sort-card--tray.is-active .sort-card-box {
+  stroke-width: 1.9;
+}
+
+/* 空位 / 已取走 / 空合并槽：虚线浅空框 */
+.sort-card-box--ghost {
+  stroke-dasharray: 5 4;
+  stroke-width: 1.4;
+}
+
+.sort-card--hole .sort-card-box--ghost {
+  stroke-width: 1.6;
+}
+
+/* 26px 粗体正立数字：高对比、一眼读清 */
+.sort-card-value {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  fill: var(--card-ink);
+  user-select: none;
+  pointer-events: none;
+  transition: fill 220ms var(--ease-out);
+}
+
+.sort-card-value--ghost {
+  opacity: 0.25;
   font-weight: 700;
-  letter-spacing: 0.04em;
+}
+
+/* 局部有序：卡片顶部 3px 蓝色进度条 */
+.sort-card-ordered {
+  fill: var(--sort-ordered-bar);
+}
+
+/* 插入排序 key 标签胶囊 */
+.sort-key-pill rect {
+  fill: var(--sort-key-border);
+}
+
+.sort-key-pill text {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--sort-key-pill-ink);
   user-select: none;
 }
 
-.curve-label.curve-accent {
-  fill: var(--accent-text);
+/* key 卡片 → 空位 的垂直虚线引线 */
+.sort-key-tether {
+  stroke: var(--sort-key-border);
+  stroke-width: 1.6;
+  stroke-dasharray: 4 4;
+  stroke-linecap: round;
+  opacity: 0.85;
 }
 
-.curve-label.curve-info {
-  fill: var(--info-text);
+.sort-key-arrow {
+  fill: var(--sort-key-border);
 }
 
-.arrow-head--accent {
-  fill: var(--accent);
+/* tmp[] 新落入的卡片：轻弹出现 */
+.sort-tray-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sort-tray-pop 360ms var(--ease-spring) both;
+  animation-delay: 70ms;
 }
 
-.arrow-head--info {
-  fill: var(--info);
+@keyframes sort-tray-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
-.arrow-head--ok {
-  fill: var(--ok);
+/* ---------------- 行首标签 a[] / tmp[] 与下标 ---------------- */
+.sort-row-label {
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 700;
+  user-select: none;
+  pointer-events: none;
 }
 
-.arrow-head--warn {
-  fill: var(--warn);
+.sort-row-label--a {
+  fill: var(--ink-2);
 }
 
-.arrow-head--muted {
-  fill: var(--ink-muted);
+.sort-row-label--tmp {
+  fill: var(--text-accent);
 }
 
-.arrow-head--ink {
-  fill: var(--ink);
+.sort-index {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  fill: var(--ink-3);
+  user-select: none;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--board-halo);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 
-.sort-group-label {
+/* ---------------- 指针胶囊 + 垂直短箭头 ---------------- */
+.sort-pointer-chip {
+  fill: var(--chip-bg);
+  stroke: color-mix(in srgb, var(--tone-base, var(--ink-3)) 62%, transparent);
+  stroke-width: 1.4;
+}
+
+.sort-pointer-text {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--tone-text, var(--ink));
+  user-select: none;
+}
+
+.sort-pointer-stem {
+  stroke: var(--tone-text, var(--ink-3));
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+
+.sort-pointer-arrow {
+  fill: var(--tone-text, var(--ink-3));
+}
+
+/* ---------------- 比较拱桥 + 比较徽标 ---------------- */
+.sort-bridge-path {
+  fill: none;
+  stroke: var(--sort-bridge);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: arc-draw 360ms var(--ease-out) both;
+}
+
+.sort-bridge-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sort-badge-pop 260ms var(--ease-spring) both;
+}
+
+@keyframes sort-badge-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.sort-bridge-badge {
+  fill: var(--sort-bridge-badge-bg);
+  stroke: var(--sort-bridge);
+  stroke-width: 1.5;
+}
+
+.sort-bridge-text {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  fill: var(--sort-bridge-ink);
+  user-select: none;
+}
+
+/* ---------------- 归并挑珠入槽弧线 ---------------- */
+.sort-pick-path {
+  fill: none;
+  stroke: var(--sort-pick);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: arc-draw 420ms var(--ease-out) both;
+}
+
+.sort-pick-dot {
+  fill: var(--sort-pick);
+}
+
+.sort-pick-arrow {
+  fill: var(--sort-pick);
+}
+
+/* ---------------- 区间托括号 + L / mid / R 标尺 ---------------- */
+.sort-guide-enter {
+  animation: sort-guide-in 240ms var(--ease-out) both;
+}
+
+@keyframes sort-guide-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.sort-guide--info {
+  --guide-color: var(--info);
+  --guide-ink: var(--text-info);
+}
+
+.sort-guide--warn {
+  --guide-color: var(--warn);
+  --guide-ink: var(--text-warn);
+}
+
+.sort-guide--ok {
+  --guide-color: var(--ok);
+  --guide-ink: var(--text-ok);
+}
+
+.sort-guide--accent {
+  --guide-color: var(--accent);
+  --guide-ink: var(--text-accent);
+}
+
+.sort-guide--muted {
+  --guide-color: var(--ink-muted);
+  --guide-ink: var(--ink-2);
+}
+
+.sort-guide-bracket {
+  fill: none;
+  stroke: var(--guide-color, var(--ink-3));
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+
+.sort-guide-caption,
+.sort-guide-mid,
+.sort-guide-end {
+  user-select: none;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--board-halo);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.sort-guide-caption {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--guide-ink, var(--ink-2));
+}
+
+.sort-guide-mid {
   font-family: var(--font-mono);
   font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  pointer-events: none;
-  user-select: none;
+  font-weight: 800;
+  fill: var(--sort-mid);
 }
 
-.sort-arc-dot.dot-info {
-  fill: var(--info);
+.sort-guide-end {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 800;
+  fill: var(--ink-2);
 }
 
-.sort-arc-dot.dot-accent {
-  fill: var(--accent);
+.sort-guide-split {
+  stroke: var(--sort-mid);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 4;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+
+/* --------------------------------------------------------------------
+   网格 / 环形轨道 / 其它
+   -------------------------------------------------------------------- */
+.iso-grid-line {
+  fill: none;
+  stroke: var(--grid-line);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
 }
 
 .queue-ring-track {
   fill: none;
-  stroke: var(--stage-ring);
-  stroke-width: 1.8;
-  stroke-dasharray: 5 7;
-  stroke-linecap: round;
+  stroke: var(--ring-track);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 6;
 }
 
-/* ---------------- Motion ---------------- */
-
-.iso-enter {
-  animation: isoPop 0.42s var(--ease-spring) both;
-  transform-box: fill-box;
-  transform-origin: center bottom;
+.queue-ring-note {
+  fill: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  user-select: none;
 }
 
-.stack-ghost {
-  transform-box: fill-box;
+.curve-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
 }
 
-.stack-ghost--push {
-  animation: ghostFloat 1s ease-in-out infinite alternate;
-}
-
-.stack-ghost--pop {
-  animation: ghostLift 1.1s ease-in-out infinite alternate;
-}
-
-/* ---------------- Responsive ---------------- */
-
-@media (max-width: 900px) {
-  .stage-badge {
-    font-size: 10.5px;
-    padding: 4px 8px;
-  }
-
-  .stage-caption {
-    font-size: 12px;
-  }
-}
-
-@media (max-width: 720px) {
-  .stage-card {
-    padding: 7px;
-    border-radius: 18px;
-  }
-
-  .stage-toolbar {
-    padding: 4px 6px 10px;
-  }
-
-  .stage-canvas {
-    overflow-x: auto;
-    overflow-y: hidden;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .iso-svg {
-    min-width: 620px;
-  }
-
-  .stage-top {
-    left: 10px;
-    right: 10px;
-    top: 10px;
-  }
-
-  .stage-caption {
-    left: 10px;
-    bottom: 10px;
-    max-width: calc(100% - 20px);
-  }
-
-  .n-control__range {
-    width: 110px;
-  }
-}
+.curve-label.curve-accent { fill: var(--text-accent); }
+.curve-label.curve-info { fill: var(--text-info); }
+.curve-label.curve-muted { fill: var(--ink-3); }

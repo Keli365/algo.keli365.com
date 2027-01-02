@@ -10,6 +10,8 @@ import {
   isoProject,
   polygonPoints,
   roundTo,
+  shadowGeometry,
+  shadowOpacity,
 } from '../src/engine/iso';
 
 function parsePolygon(points: string): Array<[number, number]> {
@@ -127,11 +129,38 @@ describe('isoBox', () => {
     expect(geo.anchor).toEqual(geo.centerTop);
   });
 
-  it('keeps the shadow on the ground plane regardless of block elevation', () => {
+  it('keeps the shadow on the ground plane while offsetting and growing it with elevation', () => {
     const low = isoBox(0, 0, 0, 1, 1, 1, 50);
     const high = isoBox(0, 0, 4, 1, 1, 1, 50);
-    expect(high.shadowPoints).toBe(low.shadowPoints);
+    const lowShadow = parsePolygon(low.shadowPoints);
+    const highShadow = parsePolygon(high.shadowPoints);
+    expect(high.shadowPoints).not.toBe(low.shadowPoints);
     expect(high.topPoints).not.toBe(low.topPoints);
+    // 海拔越高：阴影向屏幕右下偏移
+    const cx = (pts: Array<[number, number]>) => pts.reduce((sum, p) => sum + p[0], 0) / pts.length;
+    const cy = (pts: Array<[number, number]>) => pts.reduce((sum, p) => sum + p[1], 0) / pts.length;
+    expect(cx(highShadow)).toBeGreaterThan(cx(lowShadow));
+    expect(cy(highShadow)).toBeGreaterThan(cy(lowShadow));
+    // 阴影仍然落在 z = 0 地面：每个顶点等于世界坐标 (x ± pad + dx, y ± pad + dy, 0) 的投影
+    const { dx, dy, pad } = shadowGeometry(4, 1, 1);
+    const expectedFront = isoProject(1 + pad + dx, 1 + pad + dy, 0, 50);
+    expect(highShadow[2][0]).toBeCloseTo(expectedFront.x, 2);
+    expect(highShadow[2][1]).toBeCloseTo(expectedFront.y, 2);
+    // 海拔越高阴影越淡，但不低于 0.28
+    expect(shadowOpacity(0)).toBe(1);
+    expect(shadowOpacity(4)).toBe(0.28);
+    expect(shadowOpacity(-1)).toBe(1);
+    // 海拔 <= 0 不偏移
+    expect(shadowGeometry(-0.2, 1, 1).dx).toBe(0);
+  });
+
+  it('exposes specular ridge lines along the back and front top edges', () => {
+    const geo = isoBox(0, 0, 0, 1, 1, 1, 50);
+    const [topA, topB, topC, topD] = geo.top;
+    expect(geo.specular).toEqual([topD, topA, topB]);
+    expect(geo.frontEdge).toEqual([topD, topC, topB]);
+    expect(parsePolygon(geo.specularPoints)).toHaveLength(3);
+    expect(parsePolygon(geo.frontEdgePoints)).toHaveLength(3);
   });
 
   it('rounds polygon coordinates to two decimals without producing NaN', () => {

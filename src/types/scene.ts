@@ -213,6 +213,16 @@ export interface SortingSceneState {
   keyValue?: number | null;
   keyFrom?: number | null;
   holeIndex?: number | null;
+  /**
+   * 归并排序临时合并槽 tmp：已填入槽位绘制为卡片，未填入槽位按 mergeTraySize 绘制为空槽。
+   */
+  mergeTray?: Array<{ value: number; tone?: IsoTone; active?: boolean }>;
+  /** 合并槽总槽位数（未填入的空槽也参与渲染）。 */
+  mergeTraySize?: number;
+  /** 上方主轨道中已被挑走放入 tmp 的下标（渲染为极浅的已取走幽灵空位）。 */
+  consumed?: number[];
+  /** 当前步骤刚从上方哪个下标挑进合并槽（画一条弧线指向下方新落入的槽位）。 */
+  pickFrom?: number | null;
   /** 覆盖舞台右上角“已归位”统计；未设置时按 settled 统计。 */
   statusBadge?: LText;
   caption?: LText;

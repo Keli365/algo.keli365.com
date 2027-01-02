@@ -32,13 +32,19 @@ export interface IsoBoxGeometry {
   left: IsoPoint[];
   /** 右前侧面（可见）。 */
   right: IsoPoint[];
-  /** 落在地面 z = 0 上的投影阴影。 */
+  /** 落在地面 z = 0 上的投影阴影（海拔越高越偏、越大、越淡）。 */
   shadow: IsoPoint[];
   /** 可直接用于 <polygon points="..."> 的字符串。 */
   topPoints: string;
   leftPoints: string;
   rightPoints: string;
   shadowPoints: string;
+  /** 顶面高光棱线：两条后沿 topD → topA → topB。 */
+  specular: IsoPoint[];
+  specularPoints: string;
+  /** 顶面前沿亮线 topD → topC → topB。 */
+  frontEdge: IsoPoint[];
+  frontEdgePoints: string;
   /** 顶面中心，适合放顶部数值标签。 */
   centerTop: IsoPoint;
   /** 底面（占地）中心，适合放地址等前置标签。 */
@@ -112,7 +118,26 @@ export function getBounds(points: readonly IsoPoint[]): IsoBounds {
 }
 
 /**
- * 等距六面体柱块：返回顶面、左右两个可见侧面、地面阴影与标签锚点。
+ * 海拔关联投影：z 越高，阴影沿 (+x, +y) 方向（屏幕右下）偏移越多、外扩越大。
+ * 返回世界单位；透明度由渲染层按 z 降低。
+ */
+export function shadowGeometry(z: number, w = 1, d = 1): { dx: number; dy: number; pad: number } {
+  const lift = Math.max(0, Number.isFinite(z) ? z : 0);
+  return {
+    dx: 0.06 * lift,
+    dy: 0.035 * lift,
+    pad: 0.08 * Math.max(1, Math.min(w, d)) + 0.025 * lift,
+  };
+}
+
+/** 海拔越高阴影越淡（0.28 ~ 1），用于渲染层设置 opacity。 */
+export function shadowOpacity(z: number): number {
+  const lift = Math.max(0, Number.isFinite(z) ? z : 0);
+  return Math.min(1, Math.max(0.28, 1 - lift * 0.7));
+}
+
+/**
+ * 等距六面体柱块：返回顶面、左右两个可见侧面、地面阴影、高光棱线与标签锚点。
  * 高度变化时只有顶面与侧面上沿在屏幕纵向平移，因此可以对 h 做平滑插值。
  */
 export function isoBox(
@@ -138,14 +163,18 @@ export function isoBox(
   const right = [topB, topC, baseC, baseB];
   const left = [topD, topC, baseC, baseD];
 
-  // 阴影始终落在世界地面 z = 0 上，并向外扩出一圈。
-  const pad = 0.08 * Math.max(1, Math.min(w, d));
+  // 阴影始终落在世界地面 z = 0 上：随海拔向屏幕右下偏移并外扩。
+  const { dx, dy, pad } = shadowGeometry(z, w, d);
   const shadow = [
-    isoProject(x - pad, y - pad, 0, scale),
-    isoProject(x + w + pad, y - pad, 0, scale),
-    isoProject(x + w + pad, y + d + pad, 0, scale),
-    isoProject(x - pad, y + d + pad, 0, scale),
+    isoProject(x - pad + dx, y - pad + dy, 0, scale),
+    isoProject(x + w + pad + dx, y - pad + dy, 0, scale),
+    isoProject(x + w + pad + dx, y + d + pad + dy, 0, scale),
+    isoProject(x - pad + dx, y + d + pad + dy, 0, scale),
   ];
+
+  // 顶面高光棱线（后沿两条）与前沿亮线。
+  const specular = [topD, topA, topB];
+  const frontEdge = [topD, topC, topB];
 
   const vertices = [...top, ...left, ...right];
   const centerTop = isoProject(x + w / 2, y + d / 2, topZ, scale);
@@ -160,6 +189,10 @@ export function isoBox(
     leftPoints: polygonPoints(left),
     rightPoints: polygonPoints(right),
     shadowPoints: polygonPoints(shadow),
+    specular,
+    specularPoints: polygonPoints(specular),
+    frontEdge,
+    frontEdgePoints: polygonPoints(frontEdge),
     centerTop,
     centerBase,
     anchor: centerTop,
